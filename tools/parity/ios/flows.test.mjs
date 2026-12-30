@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { loginFlow, logoutFlow, safariFlow, safariLogin, shotFlow } from "./flows.mjs";
+import { shots } from "./lib.mjs";
+
+test("ogni schermata di screens.json diventa un flusso", () => {
+  const list = shots();
+  assert.equal(new Set(list.map((s) => s.id)).size, list.length);
+  for (const shot of list) {
+    assert.equal(typeof shot.route.app, "string", shot.id);
+    assert.equal(typeof shot.route.web, "string", shot.id);
+    assert.match(shotFlow(shot, shot.route.app), /^appId: app\.pitock\n---\n- stopApp/);
+  }
+  assert.ok(loginFlow() && logoutFlow());
+});
+
+test("catture Safari: ogni voce diventa un flusso", () => {
+  const list = JSON.parse(fs.readFileSync(new URL("safari.json", import.meta.url), "utf8"));
+  for (const shot of list) assert.match(safariFlow(`https://localhost:3100${shot.path}`, shot.steps), /mobilesafari/);
+  assert.ok(safariLogin("https://localhost:3100"));
+});

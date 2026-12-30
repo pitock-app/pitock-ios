@@ -1,0 +1,102 @@
+[
+  { "name": "login", "auth": false, "variants": ["default", "dark"], "path": { "app": "login", "web": "/login" },
+    "steps": [{ "wait": "Entra in Pitock con email e password." }] },
+  { "name": "login-errore", "auth": false, "path": { "app": "login", "web": "/login" },
+    "steps": [
+      { "wait": "Entra in Pitock" },
+      { "fill": { "field": "Email", "value": "prova@pitock.test" } },
+      { "fill": { "field": "Password", "value": "sbagliata" } },
+      { "press": "Enter" },
+      { "wait": "Email o password non corretti." }
+    ] },
+  { "name": "login-tastiera", "auth": false, "path": { "app": "login", "web": "/login" },
+    "steps": [{ "wait": "Entra in Pitock" }, { "focus": "Email" }] },
+  { "name": "register", "auth": false, "variants": ["default", "dark", "scroll"], "path": { "app": "register", "web": "/register" },
+    "steps": [{ "wait": "Registrati per iniziare" }] },
+
+  { "name": "dashboard", "variants": ["default", "dark", "scroll", "empty", "error", "loading"],
+    "path": { "app": "", "web": "/dashboard" },
+    "steps": [{ "wait": "In sintesi" }],
+    "states": {
+      "empty": { "steps": [{ "wait": "Aggiungi il tuo primo scontrino" }] },
+      "error": { "steps": [{ "wait": "Riprova" }] },
+      "loading": { "steps": [{ "app": { "wait": "Chiedi a Pitock" }, "web": { "wait": "Chiedi" } }] }
+    } },
+  { "name": "receipts", "variants": ["default", "dark", "scroll", "empty", "error", "loading"],
+    "path": { "app": "receipts", "web": "/receipts" },
+    "steps": [{ "wait": "Bar Centrale" }],
+    "states": {
+      "empty": { "steps": [{ "wait": "Nessuno scontrino" }] },
+      "error": { "steps": [{ "wait": "Riprova" }] },
+      "loading": { "steps": [{ "wait": "Cerca esercente" }] }
+    } },
+  { "name": "receipt-detail", "variants": ["default", "dark", "scroll", "loading", "error"],
+    "path": { "app": "receipt/{receipt}", "web": "/receipts/{receipt}" },
+    "steps": [{ "wait": "Bar Centrale" }],
+    "states": {
+      "error": { "steps": [{ "wait": "Riprova" }] },
+      "loading": { "steps": [{ "app": { "wait": "Chiedi a Pitock" }, "web": { "wait": "Chiedi" } }] }
+    } },
+  { "name": "receipt-elimina-dialog", "path": { "app": "receipt/{receipt}", "web": "/receipts/{receipt}" },
+    "steps": [{ "wait": "Bar Centrale" }, { "scrollTo": "Elimina" }, { "tap": "Elimina" }, { "wait": "Eliminare lo scontrino?" }] },
+
+  { "name": "add-foto", "variants": ["default", "dark"], "path": { "app": "add", "web": "/add" },
+    "steps": [{ "wait": "Aggiungi scontrino" }] },
+  { "name": "add-file", "path": { "app": "add", "web": "/add" },
+    "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "File" }, { "wait": "Trascina qui gli scontrini" }] },
+  { "name": "add-manuale", "variants": ["default", "dark", "scroll"], "path": { "app": "add", "web": "/add" },
+    "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "Manuale" }, { "wait": "Esercente" }] },
+
+  { "name": "add-manuale-categoria", "path": { "app": "add", "web": "/add" },
+    "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "Manuale" }, { "scrollTo": "Categoria" }, { "open": "Categoria" }] },
+  { "name": "add-manuale-data", "path": { "app": "add", "web": "/add" },
+    "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "Manuale" }, { "scrollTo": "Data e ora" }, { "open": "Data e ora" }] },
+
+  { "name": "reconciliation", "variants": ["default", "dark", "scroll", "empty", "error", "loading"],
+    "path": { "app": "accounts", "web": "/reconciliation" },
+    "steps": [{ "wait": "Conto di prova" }],
+    "states": {
+      "empty": { "steps": [{ "wait": "Nessun conto" }] },
+      "error": { "steps": [{ "wait": "Riprova" }] },
+      "loading": { "steps": [{ "app": { "wait": "Chiedi a Pitock" }, "web": { "wait": "Chiedi" } }] }
+    } },
+
+  { "name": "settings-ai", "variants": ["default", "dark", "scroll", "error", "loading"],
+    "path": { "app": "settings-ai", "web": "/settings/ai" },
+    "steps": [{ "wait": "La mia chiave" }],
+    "states": {
+      "error": { "steps": [{ "wait": "Riprova" }] },
+      "loading": { "steps": [{ "app": { "wait": "Chiedi a Pitock" }, "web": { "wait": "Chiedi" } }] }
+    } },
+  { "name": "settings-usage", "variants": ["default", "dark", "scroll", "empty", "error"],
+    "path": { "app": "settings-usage", "web": "/settings/usage" },
+    "steps": [{ "wait": "Consumo token" }],
+    "states": {
+      "empty": { "steps": [{ "wait": "Nessun consumo nel periodo" }] },
+      "error": { "steps": [{ "wait": "Riprova" }] }
+    } },
+  { "name": "settings-account", "variants": ["default", "dark", "scroll"],
+    "path": { "app": "settings-account", "web": "/settings/account" },
+    "steps": [{ "wait": "prova@pitock.test" }] },
+
+  { "name": "chat", "variants": ["default", "dark"], "path": { "app": "", "web": "/dashboard" },
+    "steps": [
+      { "app": { "tap": "Chiedi a Pitock" }, "web": { "tap": "Chiedi" } },
+      { "wait": "Prova a chiedere" }
+    ] },
+  { "name": "chat-risposta", "variants": ["default", "error"], "path": { "app": "", "web": "/dashboard" },
+    "steps": [
+      { "app": { "tap": "Chiedi a Pitock" }, "web": { "tap": "Chiedi" } },
+      { "tap": "Dove faccio la spesa più spesso?" },
+      { "wait": "(Demo)" }
+    ],
+    "states": {
+      "error": { "steps": [
+        { "app": { "tap": "Chiedi a Pitock" }, "web": { "tap": "Chiedi" } },
+        { "tap": "Dove faccio la spesa più spesso?" },
+        { "wait": "Riprova" }
+      ] }
+    } },
+  { "name": "menu-utente", "variants": ["default", "dark"], "path": { "app": "", "web": "/dashboard" },
+    "steps": [{ "wait": "In sintesi" }, { "tap": "Menu account: prova@pitock.test" }, { "wait": "Provider AI" }] }
+]

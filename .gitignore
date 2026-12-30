@@ -1,0 +1,24 @@
+node_modules/
+.expo/
+dist/
+/ios/
+expo-env.d.ts
+*.tsbuildinfo
+
+# Configurazione locale e firma
+.env
+.env.*
+!.env.example
+*.ipa
+*.p12
+*.mobileprovision
+
+# File degli assistenti AI
+.claude/
+CLAUDE.md
+AGENTS.md
+
+# Parità visiva: appunti di lavoro, catture e importi letti dall'account reale
+docs/parity/
+tools/parity/node_modules/
+tools/parity/.auth/

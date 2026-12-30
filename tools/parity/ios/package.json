@@ -1,0 +1,8 @@
+{
+  "name": "pitock-parity-ios",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test server.test.mjs flows.test.mjs" },
+  "dependencies": { "tsx": "^4.20.0" }
+}

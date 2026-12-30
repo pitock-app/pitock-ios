@@ -1,0 +1,153 @@
+# Bozza di .github/workflows/ios.yml: build per simulatore, senza firma e senza secret.
+name: iOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app
+  WEB_REF: 59283c9f655a87616e8a286b26b97339acc4701e
+  # Valori di prova: il server locale della parità, mai un servizio vero.
+  TEST_SERVER: https://localhost:8443
+  TEST_KEY: chiave-di-prova
+  EXPO_NO_DOTENV: "1"
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+
+jobs:
+  parita:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: pitock-app/pitock-web
+          ref: ${{ env.WEB_REF }}
+          path: web
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            app/pnpm-lock.yaml
+            app/tools/parity/pnpm-lock.yaml
+            app/tools/parity/ios/pnpm-lock.yaml
+            web/pnpm-lock.yaml
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Fuso orario
+        run: sudo systemsetup -settimezone Europe/Rome
+
+      - name: Dipendenze
+        run: |
+          (cd app && pnpm install --frozen-lockfile)
+          (cd web && pnpm install --frozen-lockfile)
+          (cd app/tools/parity && pnpm install --ignore-workspace --frozen-lockfile && pnpm exec playwright install webkit)
+          (cd app/tools/parity/ios && pnpm install --frozen-lockfile)
+
+      - name: Prova del server finto
+        working-directory: app/tools/parity/ios
+        run: WEB_DIR="$GITHUB_WORKSPACE/web" pnpm test
+
+      - name: Certificato usa e getta
+        run: |
+          app/tools/parity/ios/make-cert.sh "$RUNNER_TEMP/certs"
+          {
+            echo "CERT_DIR=$RUNNER_TEMP/certs"
+            echo "WEB_DIR=$GITHUB_WORKSPACE/web"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml', 'app/app.json') }}
+
+      - name: Progetto iOS
+        working-directory: app
+        run: |
+          npx expo prebuild --platform ios --clean --no-install
+          (cd ios && pod install)
+
+      - name: Build per simulatore
+        working-directory: app
+        env:
+          EXPO_PUBLIC_API_URL: ${{ env.TEST_SERVER }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ env.TEST_SERVER }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ env.TEST_KEY }}
+          EXPO_OVERRIDE_METRO_CONFIG: ${{ github.workspace }}/app/tools/parity/ios/metro.config.cjs
+        run: |
+          mkdir -p tools/parity/ios/out/logs
+          # Firma ad hoc: nessun certificato, ma il Keychain del simulatore funziona.
+          xcodebuild -workspace ios/Pitock.xcworkspace -scheme Pitock -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGN_IDENTITY=- ARCHS=arm64 build \
+            > tools/parity/ios/out/logs/xcodebuild.log 2>&1 \
+            || { tail -100 tools/parity/ios/out/logs/xcodebuild.log; exit 1; }
+          echo "APP_PATH=$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/Pitock.app" >> "$GITHUB_ENV"
+
+      - name: Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: App sul simulatore (prova breve, poi tutte le schermate)
+        working-directory: app/tools/parity/ios
+        timeout-minutes: 60
+        run: node run-app.mjs
+
+      - name: Build della web
+        # La web si cattura anche se qualche schermata dell'app è mancata, non se è fallita la prova breve.
+        if: ${{ !cancelled() && hashFiles('app/tools/parity/ios/out/smoke-ok') != '' }}
+        working-directory: web
+        env:
+          NEXT_PUBLIC_API_URL: ${{ env.TEST_SERVER }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.TEST_SERVER }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.TEST_KEY }}
+        run: pnpm build
+
+      - name: Schermate della web
+        if: ${{ !cancelled() && hashFiles('app/tools/parity/ios/out/smoke-ok') != '' }}
+        working-directory: app/tools/parity/ios
+        run: node capture-web.mjs
+
+      - name: Controlli nativi in Safari (facoltativo)
+        if: ${{ !cancelled() && hashFiles('app/tools/parity/ios/out/smoke-ok') != '' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        working-directory: app/tools/parity/ios
+        run: node safari.mjs
+
+      - name: Differenze
+        if: ${{ !cancelled() && hashFiles('app/tools/parity/ios/out/smoke-ok') != '' }}
+        working-directory: app/tools/parity/ios
+        run: |
+          node compare.mjs
+          cat out/confronto.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: parita-ios
+          path: app/tools/parity/ios/out/
+          retention-days: 14
