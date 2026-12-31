@@ -1,4 +1,4 @@
-# Bozza di .github/workflows/ios.yml: build per simulatore, senza firma e senza secret.
+# Build per simulatore e confronto con la web, senza firma e senza secret.
 name: iOS
 
 on:

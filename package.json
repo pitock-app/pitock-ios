@@ -1,13 +1,12 @@
 {
-  "name": "pitock-android",
+  "name": "pitock-ios",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "prebuild": "expo prebuild --platform android --no-install",
-    "apk": "cd android && ./gradlew assembleRelease",
+    "prebuild": "expo prebuild --platform ios --no-install",
     "api:types": "openapi-typescript openapi/openapi.json -o src/lib/schema.d.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir tests"
@@ -15,7 +14,6 @@
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-masked-view/masked-view": "0.3.2",
-    "@react-native-picker/picker": "2.11.4",
     "@supabase/supabase-js": "^2.117.2",
     "@tanstack/react-query": "^5.104.1",
     "expo": "58.1.0",
