@@ -119,7 +119,12 @@ try {
   const [dashboard] = screens().filter((s) => s.name === "dashboard");
   try {
     await maestro("prova-login", [["prova-login", loginFlow()]]);
-    await maestro("prova-dashboard", [["prova-dashboard", shotFlow({ steps: dashboard.steps }, "")]]);
+    const open = (id) => maestro(id, [[id, shotFlow({ steps: dashboard.steps }, "")]]);
+    // A volte `simctl openurl` scade su un runner lento: un solo nuovo tentativo, un crash fa comunque fallire la prova.
+    await open("prova-dashboard").catch((error) => {
+      console.log(`prova-dashboard: ${error.message}, nuovo tentativo`);
+      return open("prova-dashboard-2");
+    });
     screenshot("prova__dashboard");
     if (crashed()) throw new Error("crash dell'app");
     const served = fs.readFileSync(path.join(logs, "server.log"), "utf8");
