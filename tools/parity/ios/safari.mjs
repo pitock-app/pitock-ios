@@ -37,7 +37,7 @@ try {
   const shot = (s) => [
     s.id,
     // Indirizzo sempre diverso: Safari ricarica anche se la pagina è già aperta.
-    safariFlow(`${web.url}${s.path}?scatto=${s.id}`, s.steps, { hook: hook.url, id: s.id }),
+    safariFlow(`${web.url}${s.path}${s.path.includes("?") ? "&" : "?"}scatto=${s.id}`, s.steps, { hook: hook.url, id: s.id }),
   ];
   // Prima le pagine senza accesso: se l'accesso non riesce, quelle restano.
   const flows = [

@@ -674,7 +674,7 @@ const SELECT_MAX = 518;
 function SystemPanel({ children, style, ...props }: ViewProps) {
   const t = useTheme();
   return (
-    <View {...props} accessibilityViewIsModal style={[{ borderRadius: 32, boxShadow: "0 8px 40px 0 rgba(0,0,0,0.16)" }, style]}>
+    <View {...props} accessibilityViewIsModal style={[{ borderRadius: 32, boxShadow: "0 8px 40px 0 rgba(0,0,0,0.08)" }, style]}>
       <View style={{ flexShrink: 1, borderRadius: 32, overflow: "hidden" }}>
         <BlurView
           intensity={100} style={StyleSheet.absoluteFill}
@@ -1067,13 +1067,13 @@ function DateInput({
       <Modal transparent visible animationType="fade" onRequestClose={close}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <Pressable accessibilityLabel="Chiudi" onPress={close} style={StyleSheet.absoluteFill} />
-          {/* Misure di Safari su iPhone 15: 352×460 con l'ora, calendario a filo, pulsanti da 48 a 11 dal fondo. */}
-          <SystemPanel onAccessibilityEscape={close}>
+          {/* Misure di Safari su iPhone 15: 352×460 con l'ora, giorni ogni 48, pulsanti da 48 a 11 dal fondo, ombra larga su tutta la pagina. */}
+          <SystemPanel onAccessibilityEscape={close} style={{ boxShadow: "0 0 78px 45px rgba(0,0,0,0.094)" }}>
             <DateTimePicker
               display="inline" mode={mode} value={picker.date} locale="it-IT" themeVariant={t.scheme}
-              onValueChange={(_e, d) => pick(d)} style={{ minWidth: 352, minHeight: mode === "datetime" ? 392 : undefined }}
+              onValueChange={(_e, d) => pick(d)} style={{ marginHorizontal: 8, minWidth: 336, minHeight: mode === "datetime" ? 400 : undefined }}
             />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 26, paddingTop: 9, paddingBottom: 11 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 26, paddingTop: mode === "datetime" ? 1 : 9, paddingBottom: 11 }}>
               <Pressable
                 accessibilityRole="button" onPress={reset}
                 style={({ pressed }) => ({

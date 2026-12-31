@@ -2,6 +2,9 @@
   { "id": "register", "auth": false, "path": "/register", "steps": [{ "wait": "Crea un account" }] },
   { "id": "register-consensi", "auth": false, "path": "/register", "steps": [{ "wait": "Crea un account" }, { "scrollEnd": true }] },
 
+  { "id": "receipts-periodo-data", "path": "/receipts?period=custom", "steps": [{ "wait": "Dal" }, { "open": "Dal" }] },
+  { "id": "reconciliation-dettagli", "path": "/reconciliation",
+    "steps": [{ "wait": "Conto di prova" }, { "scrollTo": "Tutti i movimenti (4)" }] },
   { "id": "dialog-elimina", "path": "/receipts/00000000-0000-4000-8000-000000000058",
     "steps": [{ "wait": "Bar Centrale" }, { "scrollTo": "Elimina" }, { "tap": "Elimina" }, { "wait": "Eliminare lo scontrino?" }] },
   { "id": "add-manuale", "path": "/add",
@@ -13,9 +16,5 @@
 
   { "id": "settings-ai-radio", "path": "/settings/ai", "steps": [{ "wait": "La mia chiave" }] },
   { "id": "receipts-filtri", "path": "/receipts", "steps": [{ "wait": "Cerca esercente" }] },
-  { "id": "receipts-filtro-aperto", "path": "/receipts", "steps": [{ "wait": "Cerca esercente" }, { "open": "Periodo" }] },
-  { "id": "receipts-periodo-data", "path": "/receipts",
-    "steps": [{ "wait": "Cerca esercente" }, { "open": "Periodo" }, { "tap": "Personalizzato" }, { "wait": "Dal" }, { "open": "Dal" }] },
-  { "id": "reconciliation-dettagli", "path": "/reconciliation",
-    "steps": [{ "wait": "Conto di prova" }, { "scrollTo": "Tutti i movimenti (4)" }] }
+  { "id": "receipts-filtro-aperto", "path": "/receipts", "steps": [{ "wait": "Cerca esercente" }, { "open": "Periodo" }] }
 ]
