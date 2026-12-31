@@ -26,17 +26,36 @@ export function command(step) {
 const flow = (commands, appId = "app.pitock") => [`appId: ${appId}`, "---", ...commands, "- waitForAnimationToEnd", ""].join("\n");
 
 /** Avvio a freddo dal deep link: ad app aperta alcuni percorsi non navigano. */
-const open = (route) => [
+const open = (route, confirm = true) => [
   "- stopApp",
   `- openLink: ${q(`pitock:///${route}`)}`,
-  // iOS può chiedere conferma al primo deep link.
-  `- runFlow:\n    when:\n      visible: "Open|Apri"\n    commands:\n      - tapOn: "Open|Apri"`,
+  // iOS può chiedere conferma al primo deep link; il controllo costa 8 s, quindi si fa solo dove serve.
+  ...(confirm
+    ? [`- runFlow:\n    when:\n      visible: "Open|Apri"\n    commands:\n      - tapOn: "Open|Apri"`]
+    : []),
   // Il primo avvio sul runner dura circa 40 s: prima di ogni passo si aspetta una schermata vera, non lo splash.
   `- extendedWaitUntil:\n    visible: ".*(Chiedi a Pitock|Entra in Pitock|Registrati per iniziare).*"\n    timeout: 90000`,
   "- waitForAnimationToEnd",
 ];
 
 export const shotFlow = (shot, route) => flow([...open(route), ...shot.steps.map(command)]);
+
+/** Chiamato dai flussi: run-app.mjs prepara la schermata o la fotografa. Sta accanto ai flussi. */
+export const HOOK = `const response = http.get(HOOK_URL);
+if (!response.ok) throw new Error(response.body);
+output.route = response.body;
+`;
+
+/** Come shotFlow, ma dati, tema e foto passano da `hook`: così un solo Maestro esegue tutte le schermate. */
+export const batchFlow = (shot, hook) => {
+  const call = (when) =>
+    `- runScript:\n    file: hook.js\n    env:\n      HOOK_URL: ${q(`${hook}/${when}?id=${shot.id}`)}`;
+  return [
+    flow([call("before"), ...open("${output.route}", false), ...shot.steps.map(command)]).trimEnd(),
+    call("after"),
+    "",
+  ].join("\n");
+};
 
 export const loginFlow = () =>
   flow([

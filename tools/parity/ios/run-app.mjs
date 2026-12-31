@@ -2,13 +2,16 @@
 // Variabili: WEB_DIR, CERT_DIR, APP_PATH; facoltative OUT e ONLY (espressione sugli id).
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { loginFlow, logoutFlow, shotFlow } from "./flows.mjs";
+import { batchFlow, HOOK, loginFlow, logoutFlow, shotFlow } from "./flows.mjs";
 import { env, HERE, pngSize, run, screens, shots, startServer } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const BUNDLE = "app.pitock";
+// Il passo della CI ha 60 minuti: si esce prima, altrimenti il server resta acceso e occupa la porta.
+const deadline = Date.now() + 55 * 60_000;
 const logs = path.join(OUT, "logs");
 for (const dir of ["app", "logs/flows", "logs/maestro"]) fs.mkdirSync(path.join(OUT, dir), { recursive: true });
 
@@ -48,15 +51,19 @@ function boot() {
 }
 
 let driverReady = false;
-async function maestro(id, yaml) {
-  const file = path.join(logs, "flows", `${id}.yaml`);
-  fs.writeFileSync(file, yaml);
+/** `flows`: coppie [nome, yaml], eseguite in ordine nella stessa sessione; un fallimento non ferma le altre. */
+async function maestro(id, flows, timeout = driverReady ? 300_000 : 900_000) {
+  const files = flows.map(([name, yaml]) => {
+    const file = path.join(logs, "flows", `${name}.yaml`);
+    fs.writeFileSync(file, yaml);
+    return file;
+  });
   // La prima volta Maestro installa il suo driver sul simulatore: servono alcuni minuti.
   const reuse = driverReady ? ["--no-reinstall-driver"] : [];
   // Senza --flatten-debug-output i file finiscono in .maestro, cartella nascosta che l'artifact salta.
   const debug = ["--debug-output", path.join(logs, "maestro", id), "--flatten-debug-output"];
-  await run("maestro", ["--device", udid, "test", ...reuse, ...debug, file], {
-    timeout: driverReady ? 300_000 : 900_000,
+  await run("maestro", ["--device", udid, "test", ...reuse, ...debug, ...files], {
+    timeout: Math.max(1000, Math.min(timeout, deadline - Date.now())),
     env: { ...process.env, MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000" },
   });
   driverReady = true;
@@ -90,8 +97,8 @@ function screenshot(id) {
 const tail = (file, lines = 80) =>
   fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").slice(-lines).join("\n") : "";
 
-const results = [];
-let server, logStream;
+const results = shots().map((shot) => ({ id: shot.id, ok: false, crash: false }));
+let server, logStream, hook;
 try {
   server = await startServer({
     webDir: env("WEB_DIR"), certDir: env("CERT_DIR"), port: Number(process.env.PORT ?? 8443),
@@ -112,8 +119,8 @@ try {
   // Prova breve: se fallisce non si esegue il resto.
   const [dashboard] = screens().filter((s) => s.name === "dashboard");
   try {
-    await maestro("prova-login", loginFlow());
-    await maestro("prova-dashboard", shotFlow({ steps: dashboard.steps }, ""));
+    await maestro("prova-login", [["prova-login", loginFlow()]]);
+    await maestro("prova-dashboard", [["prova-dashboard", shotFlow({ steps: dashboard.steps }, "")]]);
     screenshot("prova__dashboard");
     if (crashed()) throw new Error("crash dell'app");
     const served = fs.readFileSync(path.join(logs, "server.log"), "utf8");
@@ -130,44 +137,64 @@ try {
   }
   fs.writeFileSync(path.join(OUT, "smoke-ok"), "ok\n");
 
-  // Prima le schermate senza accesso.
-  const list = shots().sort((a, b) => Number(a.auth) - Number(b.auth));
-  let logged = true;
-  let theme = "light";
-  for (const shot of list) {
-    const result = { id: shot.id, ok: false, crash: false };
-    results.push(result);
-    try {
+  const list = shots();
+  let theme;
+  const steps = {
+    /** Dati e tema della schermata; risponde con il percorso da aprire. */
+    async before(shot) {
       const data = await server.reset(shot.scenario);
-      if (shot.auth !== logged) {
-        // Lo stato noto si aggiorna solo se il flusso riesce.
-        await maestro(shot.auth ? "accesso" : "uscita", shot.auth ? loginFlow() : logoutFlow());
-        logged = shot.auth;
-      }
-      if (shot.theme !== theme) {
-        simctl("ui", udid, "appearance", shot.theme);
-        theme = shot.theme;
-      }
-      await maestro(shot.id, shotFlow(shot, shot.route.app.replace("{receipt}", data.receipts[1])));
+      if (shot.theme !== theme) simctl("ui", udid, "appearance", shot.theme);
+      theme = shot.theme;
+      return shot.route.app.replace("{receipt}", data.receipts[1]);
+    },
+    async after(shot, result) {
       screenshot(shot.id);
+      result.crash = crashed();
       result.ok = true;
+      console.log(`${result.crash ? "CRASH" : "ok"} ${shot.id}`);
+      return "";
+    },
+  };
+  hook = http.createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url, "http://127.0.0.1");
+      const id = url.searchParams.get("id");
+      response.end(await steps[url.pathname.slice(1)](list.find((s) => s.id === id), results.find((r) => r.id === id)));
     } catch (error) {
-      result.error = error.message.split("\n")[0];
-      try {
-        simctl("io", udid, "screenshot", path.join(logs, `${shot.id}__fallita.png`));
-      } catch {}
+      console.error(error);
+      response.writeHead(500).end(error.message);
     }
-    result.crash = crashed();
-    console.log(`${result.ok && !result.crash ? "ok" : "KO"} ${shot.id}`);
+  });
+  await new Promise((done) => hook.listen(0, "127.0.0.1", done));
+  const hookUrl = `http://127.0.0.1:${hook.address().port}`;
+  fs.writeFileSync(path.join(logs, "flows", "hook.js"), HOOK);
+
+  // Prima le schermate senza accesso. Due giri: a volte il simulatore non risponde in tempo a un deep link.
+  for (const auth of [false, true]) {
+    for (const round of [1, 2]) {
+      const missing = list.filter((s) => s.auth === auth && !results.find((r) => r.id === s.id).ok);
+      if (!missing.length || Date.now() > deadline) continue;
+      const session = [auth ? "accesso" : "uscita", auth ? loginFlow() : logoutFlow()];
+      try {
+        await server.reset("default");
+        // Anche al secondo giro: se il primo cambio di sessione è fallito, si riprova.
+        await maestro(`${session[0]}-${round}`, [session, ...missing.map((s) => [s.id, batchFlow(s, hookUrl)])], Infinity);
+      } catch (error) {
+        console.log(`giro ${session[0]}-${round}: ${error.message}`);
+      }
+    }
   }
+  // Un crash prima della foto non passa da "after": qui si raccolgono i rapporti rimasti.
+  crashed();
 } finally {
   fs.writeFileSync(path.join(OUT, "results-app.json"), JSON.stringify(results, null, 1));
   logStream?.kill();
+  hook?.close();
   server?.stop();
   // Il simulatore resta acceso: safari.mjs lo riusa.
 }
 
 const failed = results.filter((r) => !r.ok || r.crash);
 console.log(`${results.length - failed.length}/${results.length} schermate`);
-for (const r of failed) console.log(`${r.crash ? "CRASH" : "mancata"}: ${r.id} ${r.error ?? ""}`);
+for (const r of failed) console.log(`${r.crash ? "CRASH" : "mancata"}: ${r.id}`);
 process.exit(failed.length ? 1 : 0);

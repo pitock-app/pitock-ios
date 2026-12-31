@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { loginFlow, logoutFlow, safariFlow, safariLogin, shotFlow } from "./flows.mjs";
+import { batchFlow, loginFlow, logoutFlow, safariFlow, safariLogin, shotFlow } from "./flows.mjs";
 import { run, shots } from "./lib.mjs";
 
 test("ogni schermata di screens.json diventa un flusso", () => {
@@ -11,6 +11,7 @@ test("ogni schermata di screens.json diventa un flusso", () => {
     assert.equal(typeof shot.route.app, "string", shot.id);
     assert.equal(typeof shot.route.web, "string", shot.id);
     assert.match(shotFlow(shot, shot.route.app), /^appId: app\.pitock\n---\n- stopApp/);
+    assert.match(batchFlow(shot, "http://h"), /runScript:[^]*before\?id=[^]*stopApp[^]*output\.route[^]*waitForAnimationToEnd\n- runScript:[^]*after\?id=/);
   }
   // Senza attesa, sullo splash l'accesso verrebbe saltato.
   for (const flow of [loginFlow(), logoutFlow()]) assert.match(flow, /extendedWaitUntil:[^]*Entra in Pitock[^]*runFlow:/);
