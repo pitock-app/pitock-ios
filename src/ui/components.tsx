@@ -545,7 +545,10 @@ export function Input({
           minHeight: multiline ? 64 : height, height: multiline ? undefined : height, borderWidth: 1, borderColor: border,
           borderRadius: radius.lg, overflow: "hidden",
           backgroundColor: !editable ? alpha(t.input, dark ? 0.8 : 0.5) : dark ? alpha(t.input, 0.3) : "transparent",
-          opacity: editable ? 1 : tokens.opacity.disabled, boxShadow: ringColor ? ring(ringColor, 3) : undefined,
+          opacity: editable ? 1 : tokens.opacity.disabled,
+          // Mai undefined: con overflow hidden, iOS sposta il campo in un altro contenitore quando
+          // l'ombra compare, e il campo perde il focus appena ricevuto.
+          boxShadow: ringColor ? ring(ringColor, 3) : "0 0 0 0 transparent",
         },
         TRANSITION.colors,
         style,

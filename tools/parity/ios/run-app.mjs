@@ -53,7 +53,9 @@ function maestro(id, yaml) {
   fs.writeFileSync(file, yaml);
   // La prima volta Maestro installa il suo driver sul simulatore: servono alcuni minuti.
   const reuse = driverReady ? ["--no-reinstall-driver"] : [];
-  execFileSync("maestro", ["--device", udid, "test", ...reuse, file, "--debug-output", path.join(logs, "maestro", id)], {
+  // Senza --flatten-debug-output i file finiscono in .maestro, cartella nascosta che l'artifact salta.
+  const debug = ["--debug-output", path.join(logs, "maestro", id), "--flatten-debug-output"];
+  execFileSync("maestro", ["--device", udid, "test", ...reuse, ...debug, file], {
     stdio: "inherit",
     timeout: driverReady ? 240_000 : 600_000,
     env: { ...process.env, MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000" },
@@ -99,7 +101,7 @@ try {
   boot();
   logStream = spawn(
     "xcrun",
-    ["simctl", "spawn", udid, "log", "stream", "--style", "compact", "--predicate", 'process == "Pitock"'],
+    ["simctl", "spawn", udid, "log", "stream", "--style", "compact", "--predicate", 'process == "Pitock" AND subsystem != "com.apple.dt.xctest"'],
     { stdio: ["ignore", fs.openSync(path.join(logs, "simulator.log"), "w"), "inherit"] },
   );
   // Inset nominali del dispositivo, in punti: la web non ha aree di sistema.
