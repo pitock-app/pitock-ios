@@ -53,7 +53,7 @@ export function NodeLabel({
 }: { name: string; value: string; y: number; left?: number; right?: number; dim: boolean }) {
   const text = { letterSpacing: AXIS.letterSpacing };
   return (
-    <View pointerEvents="none" style={{ position: "absolute", top: y - 8, left, right, flexDirection: "row", gap: 6, opacity: dim ? 0.4 : 1 }}>
+    <View pointerEvents="none" style={{ position: "absolute", top: y - 9, left, right, flexDirection: "row", gap: 6, opacity: dim ? 0.4 : 1 }}>
       <Txt size="xs" weight="semibold" style={text}>{name}</Txt>
       <Txt size="xs" tone="muted" style={text}>{value}</Txt>
     </View>

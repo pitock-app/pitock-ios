@@ -7,7 +7,7 @@ import {
   Button, DataTable, Details, EmptyState, ErrorState, Field, Section, Select, Skeleton, Spinner, Txt,
 } from "@/ui/components";
 import { AXIS, ChartTooltip, GridLines, niceTicks, XAxisLabels, YAxisLabels } from "@/ui/charts";
-import { compactNumber } from "@/ui/compact";
+import { compactNumber } from "@/ui/intl";
 import { Icon } from "@/ui/icons";
 import { PROVIDER_LABEL } from "@/ui/labels";
 import { SettingsShell } from "@/ui/settings-shell";

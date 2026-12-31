@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line as SvgLine, Path, Polyline, Rect } from "react-native-svg";
 import { Button, DataTable, Details, ErrorText, Input, Txt } from "@/ui/components";
 import { AXIS, ChartTooltip, GridLines, XAxisLabels, YAxisLabels, niceTicks } from "@/ui/charts";
-import { compactCurrency } from "@/ui/compact";
+import { compactCurrency } from "@/ui/intl";
 import { Icon } from "@/ui/icons";
 import { CHART_PIE_BEGIN, DURATION, EASING, PULSE } from "@/ui/motion";
 import { useTheme } from "@/ui/theme";

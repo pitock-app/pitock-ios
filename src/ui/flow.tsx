@@ -3,7 +3,7 @@ import { ScrollView, View } from "react-native";
 import Animated, { useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { ChartTooltip, NodeLabel } from "@/ui/charts";
-import { compactCurrency } from "@/ui/compact";
+import { compactCurrency } from "@/ui/intl";
 import { EASING } from "@/ui/motion";
 import { useTheme } from "@/ui/theme";
 import { Txt } from "@/ui/components";

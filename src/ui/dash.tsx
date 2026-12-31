@@ -13,7 +13,7 @@ import {
 } from "@/lib/shared/format";
 import { DataTable, Details, ring, Txt } from "./components";
 import { AXIS, AnimatedNumber, BarList, ChartTooltip, GridLines, niceTicks, NodeLabel, useCountUp, XAxisLabels, YAxisLabels } from "./charts";
-import { compactCurrency } from "./compact";
+import { compactCurrency } from "./intl";
 import { monotonePath } from "./ticks";
 import { intensity, spendingCalendar, weekdayRhythm } from "@/lib/shared/insights";
 import { mixOklab } from "./color";

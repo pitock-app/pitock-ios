@@ -22,7 +22,7 @@ import { unwrap } from "@/lib/client";
 import { loadDataset } from "@/lib/dataset";
 import { capitalize, CATEGORIES, dayKey, formatDate, SOURCE_LABEL } from "@/lib/format";
 import {
-  formatCurrency as money, formatDayRange, formatNumber, formatPercentChange, formatPeriodKey,
+  formatCurrency as money, formatDayRange, formatNumber, formatPeriodKey,
   formatShare, formatShortDay, toRomeDateInput,
 } from "@/lib/shared/format";
 import {
@@ -40,21 +40,28 @@ import { personalInflation, spendingFlow, weekdayOf } from "@/lib/shared/insight
 import {
   formatComparison, priceChanges, priceHistory, savingsRanking, savingTips, storeComparison,
 } from "@/lib/shared/product-insights";
-import { compactCurrency } from "@/ui/compact";
+import { compactCurrency, percentChange } from "@/ui/intl";
 import { CATEGORY_LABEL } from "@/ui/labels";
 
+// Yoga allinea sulla baseline prima dello spostamento che `Txt` dà al 5xl (48/48): i testi accanto lo seguono.
+const SCORE_DROP = 4.6;
 const WEEKDAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
 
 /**
  * I momenti del periodo da scorrere, con aggancio all'inizio di ogni card (snap-mandatory). La web non
- * ha scroll-padding: la prima card si aggancia al bordo dello schermo, quindi niente padding a sinistra.
+ * ha scroll-padding: la prima card si aggancia al bordo dello schermo, non a 16.
  */
 function Highlights({ items }: { items: Omit<ComponentProps<typeof HighlightCard>, "index">[] }) {
   const [offsets, setOffsets] = useState<number[]>([]);
+  const [width, setWidth] = useState(0);
+  const [natural, setNatural] = useState(0);
+  // Lo snap della web scorre di 16 solo se c'è abbastanza contenuto: con poche card il padding resta.
+  const left = 16 - Math.min(16, Math.max(0, natural - width));
   return (
     <ScrollView
       horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToOffsets={offsets} snapToStart={false}
-      style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingRight: 16, paddingBottom: 8 }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)} onContentSizeChange={(w) => setNatural(w - left + 16)}
+      style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingLeft: left, paddingRight: 16, paddingBottom: 8 }}
     >
       {items.map((p, i) => (
         <View
@@ -215,9 +222,9 @@ function AvoidabilityOverview({
         <View style={{ flexDirection: "row", alignItems: "baseline", columnGap: 12, rowGap: 4, flexWrap: "wrap" }}>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
             <Txt size="5xl" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{formatNumber(Math.round(index), 0)}</Txt>
-            <Txt tone="muted">su 100</Txt>
+            <Txt tone="muted" style={{ top: SCORE_DROP }}>su 100</Txt>
           </View>
-          <Txt tone="muted" size="sm">{money(totals.avoidable)} evitabili nel periodo</Txt>
+          <Txt tone="muted" size="sm" style={{ top: SCORE_DROP }}>{money(totals.avoidable)} evitabili nel periodo</Txt>
         </View>
       )}
       <StackedBar parts={levels.map((l) => ({ value: amounts[l], color: LEVEL_COLOR[l], opacity: LEVEL_OPACITY(l), onPress: () => setOpen(l) }))} />
@@ -440,7 +447,7 @@ function InflationBody({ products }: { products: Product[] }) {
           <View key={m.key} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Icon name={up ? "trending-up" : "trending-down"} size={16} color={up ? t.increase : t.saving} />
             <Txt size="sm" numberOfLines={1} style={{ flex: 1 }}>{m.label}</Txt>
-            <Txt size="sm" weight="medium" style={{ color: up ? t.increase : t.saving, fontVariant: ["tabular-nums"] }}>{formatPercentChange(m.priceChange)}</Txt>
+            <Txt size="sm" weight="medium" style={{ color: up ? t.increase : t.saving, fontVariant: ["tabular-nums"] }}>{percentChange(m.priceChange)}</Txt>
           </View>
         ))}
         </View>
@@ -451,7 +458,7 @@ function InflationBody({ products }: { products: Product[] }) {
       <View style={{ alignItems: "center" }}>
         <Gauge rate={inf.rate} />
         <AnimatedNumber
-          value={inf.rate} format={formatPercentChange} size="4xl" weight="bold"
+          value={inf.rate} format={percentChange} size="4xl" weight="bold"
           style={{ marginTop: -40, color, fontVariant: ["tabular-nums"] }}
         />
         <Txt size="sm" tone="muted" style={{ textAlign: "center" }}>
@@ -548,7 +555,7 @@ function Comparison({
       {change !== null ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           {arrow ? <Icon name={arrow} size={14} color={color!} /> : null}
-          <Txt size="xs" weight="medium" style={{ color }}>{formatPercentChange(change)}</Txt>
+          <Txt size="xs" weight="medium" style={{ color }}>{percentChange(change)}</Txt>
           <Txt size="xs" tone="muted" style={{ flexShrink: 1 }}>{hint}</Txt>
         </View>
       ) : null}
@@ -659,7 +666,7 @@ function tipText(tip: ReturnType<typeof savingTips>[number]): string {
       return tip.cheaper.toLowerCase().startsWith(tip.type) ? text.slice(type.length + 2) : text;
     }
     case "increase":
-      return `${tip.product} è rincarato del ${formatPercentChange(tip.change).replace("+", "")} dal ${formatDate(`${tip.since}T12:00:00Z`)}.`;
+      return `${tip.product} è rincarato del ${percentChange(tip.change).replace("+", "")} dal ${formatDate(`${tip.since}T12:00:00Z`)}.`;
     case "best-price":
       return `${tip.product}: pagandolo sempre ${money(tip.price)}${UNIT_SUFFIX[tip.unit] ?? ""}${tip.merchant ? ` (${tip.merchant})` : ""} avresti risparmiato ${money(tip.saving)}.`;
   }
@@ -1044,7 +1051,7 @@ export default function Dashboard() {
               <DashSection icon="package" title="Prodotto per prodotto" description="Dalle righe degli scontrini: quali prodotti pesano di più e dove li paghi meno.">
                 <ChartCard
                   title="La tua inflazione" description="Quanto sono cambiati i prezzi dei prodotti che compri più volte, pesati su quanto spendi."
-                  table={inflation ? <DataRows rows={[["Prodotto", "Variazione"], ...[...inflation.risers, ...inflation.fallers].map((m: { label: string; priceChange: number }) => [m.label, formatPercentChange(m.priceChange)])]} /> : undefined}
+                  table={inflation ? <DataRows rows={[["Prodotto", "Variazione"], ...[...inflation.risers, ...inflation.fallers].map((m: { label: string; priceChange: number }) => [m.label, percentChange(m.priceChange)])]} /> : undefined}
                 >
                   <InflationBody products={pstats} />
                 </ChartCard>
@@ -1082,14 +1089,14 @@ export default function Dashboard() {
                 </ChartCard>
                 <ChartCard
                   title="Rincari e ribassi" description="Variazione del prezzo tra il primo e l'ultimo acquisto nel periodo."
-                  table={changes.length ? <DataRows rows={[["Prodotto", "Variazione", "Prezzo"], ...changes.map((p) => [p.label, formatPercentChange(p.priceChange), `${formatUnitPrice(p.firstPrice, p.unit)} → ${formatUnitPrice(p.lastPrice, p.unit)}`])]} /> : undefined}
+                  table={changes.length ? <DataRows rows={[["Prodotto", "Variazione", "Prezzo"], ...changes.map((p) => [p.label, percentChange(p.priceChange), `${formatUnitPrice(p.firstPrice, p.unit)} → ${formatUnitPrice(p.lastPrice, p.unit)}`])]} /> : undefined}
                 >
                   {changes.length === 0 ? none("Nessun prodotto comprato in giorni diversi con un prezzo cambiato.") : (
                     <BarList
                       rows={changes.map((p) => {
                         const up = p.priceChange > 0;
                         return {
-                          key: p.key, label: p.label, value: p.priceChange, valueLabel: formatPercentChange(p.priceChange),
+                          key: p.key, label: p.label, value: p.priceChange, valueLabel: percentChange(p.priceChange),
                           color: up ? t.increase : t.saving, valueColor: up ? t.increase : t.saving,
                           detail: `${formatUnitPrice(p.firstPrice, p.unit)} il ${day(p.firstDay)} → ${formatUnitPrice(p.lastPrice, p.unit)} il ${day(p.lastDay)}`,
                         };

@@ -1,4 +1,6 @@
-import { LOCALE } from "@/lib/shared/format";
+import { formatShare, LOCALE } from "@/lib/shared/format";
+
+// Formati della web che usano opzioni di Intl ignorate da Hermes su iOS (PlatformIntlApple.mm).
 
 /**
  * `formatCompactNumber` e `formatCompactCurrency` della web. Su iOS Hermes ignora
@@ -17,3 +19,10 @@ export const compactNumber = (value: number) => compact(value, 1);
 
 /** Sotto i 10 € servono i centesimi, come sulla web. */
 export const compactCurrency = (value: number) => `${compact(value, Math.abs(value) < 10 ? 2 : 0)}\u00a0€`;
+
+/** `formatPercentChange` della web: su iOS manca `signDisplay` e i rincari perderebbero il "+". */
+export function percentChange(value: number) {
+  const text = formatShare(value, 1);
+  if (!/[1-9]/.test(text)) return text.replace("-", "");
+  return value > 0 ? `+${text}` : text;
+}
