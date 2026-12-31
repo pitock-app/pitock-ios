@@ -17,15 +17,6 @@ export function formatFieldDate(d: Date, mode: "date" | "datetime"): string {
   return mode === "date" ? day : `${day}T${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/**
- * Valore di "Imposta": se la data non è cambiata resta `value` com'è. Un'ora che il passaggio
- * all'ora legale salta (02:30) in una Date diventa 03:30 e non va riscritta così.
- */
-export function confirmedFieldValue(value: string, draft: Date, mode: "date" | "datetime"): string {
-  const unchanged = value !== "" && parseFieldDate(value, draft).getTime() === draft.getTime();
-  return unchanged ? value : formatFieldDate(draft, mode);
-}
-
 /** Testo del campo come Safari iOS in it-IT (data media, ora breve); "" se vuoto. */
 export function fieldDateText(value: string): string {
   const m = VALUE.exec(value);

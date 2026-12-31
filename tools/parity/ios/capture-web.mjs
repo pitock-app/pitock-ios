@@ -31,6 +31,7 @@ async function run(page, step) {
     return page.getByText(s.wait).or(page.getByLabel(s.wait)).filter({ visible: true }).first().waitFor();
   if (s.tap) return locate(page, s.tap).click();
   // Select e data nativi non si aprono in una cattura: basta il fuoco.
+  if (s.select) return page.getByLabel(s.select.field).first().selectOption({ label: s.select.value });
   if (s.open) return page.getByLabel(s.open).first().focus();
   if (s.focus) return page.getByLabel(s.focus, { exact: true }).first().focus();
   if (s.fill) return page.getByLabel(s.fill.field, { exact: true }).first().fill(s.fill.value);

@@ -13,5 +13,9 @@
 
   { "id": "settings-ai-radio", "path": "/settings/ai", "steps": [{ "wait": "La mia chiave" }] },
   { "id": "receipts-filtri", "path": "/receipts", "steps": [{ "wait": "Cerca esercente" }] },
-  { "id": "receipts-filtro-aperto", "path": "/receipts", "steps": [{ "wait": "Cerca esercente" }, { "open": "Periodo" }] }
+  { "id": "receipts-filtro-aperto", "path": "/receipts", "steps": [{ "wait": "Cerca esercente" }, { "open": "Periodo" }] },
+  { "id": "receipts-periodo-data", "path": "/receipts",
+    "steps": [{ "wait": "Cerca esercente" }, { "open": "Periodo" }, { "tap": "Personalizzato" }, { "wait": "Dal" }, { "open": "Dal" }] },
+  { "id": "reconciliation-dettagli", "path": "/reconciliation",
+    "steps": [{ "wait": "Conto di prova" }, { "scrollTo": "Tutti i movimenti (4)" }] }
 ]

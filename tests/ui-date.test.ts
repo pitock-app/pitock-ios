@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmedFieldValue, fieldDateText, formatFieldDate, parseFieldDate } from "../src/ui/date";
+import { fieldDateText, formatFieldDate, parseFieldDate } from "../src/ui/date";
 
 // Fuso con ora legale: il 29/03/2026 le 02:30 non esistono.
 process.env.TZ = "Europe/Rome";
@@ -13,15 +13,6 @@ describe("campo data", () => {
     }
     expect(formatFieldDate(parseFieldDate("2026-12-31T23:59", now), "datetime")).toBe("2026-12-31T23:59");
     expect(formatFieldDate(parseFieldDate("", now), "datetime")).toBe("2030-01-02T03:04");
-  });
-
-  it("Imposta senza modifiche non riscrive un'ora inesistente", () => {
-    const value = "2026-03-29T02:30";
-    const draft = parseFieldDate(value, now);
-    expect(draft.getHours()).toBe(3);
-    expect(confirmedFieldValue(value, draft, "datetime")).toBe(value);
-    expect(confirmedFieldValue(value, new Date(2026, 2, 29, 4, 0), "datetime")).toBe("2026-03-29T04:00");
-    expect(confirmedFieldValue("", now, "date")).toBe("2030-01-02");
   });
 
   it("testo del campo come Safari it-IT", () => {

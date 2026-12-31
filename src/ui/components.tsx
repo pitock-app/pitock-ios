@@ -8,7 +8,7 @@ import {
 } from "react";
 import {
   AccessibilityInfo, Keyboard, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
-  type DimensionValue, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  type DimensionValue, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps, type ViewStyle,
 } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +17,7 @@ import { errorMessage } from "@/lib/errors";
 import { LEGAL_URL, PRIVACY_URL, TERMS_URL } from "@/lib/legal";
 import { capitalize } from "@/lib/format";
 import { BlurView } from "expo-blur";
-import { confirmedFieldValue, fieldDateText, parseFieldDate } from "./date";
+import { fieldDateText, formatFieldDate, parseFieldDate } from "./date";
 import { Icon, type IconName } from "./icons";
 import { PULSE, SPIN, TRANSITION } from "./motion";
 import { useTheme, type Theme } from "./theme";
@@ -665,7 +665,26 @@ const SELECT_LOOK = {
 } as const satisfies Record<string, { r: number; px: number; size: TextSize; width?: number }>;
 export type SelectLook = keyof typeof SELECT_LOOK;
 
-const SELECT_ROW = 44;
+// Menu di Safari su iPhone 15 (iOS 26), misurato sul simulatore: voci da 42, pannello largo 250 e alto al massimo 518.
+const SELECT_ROW = 42;
+const SELECT_WIDTH = 250;
+const SELECT_MAX = 518;
+
+/** Pannello di sistema di Safari (menu dei select e calendario): materiale sfocato, angoli da 32, ombra leggera. */
+function SystemPanel({ children, style, ...props }: ViewProps) {
+  const t = useTheme();
+  return (
+    <View {...props} accessibilityViewIsModal style={[{ borderRadius: 32, boxShadow: "0 8px 40px 0 rgba(0,0,0,0.16)" }, style]}>
+      <View style={{ flexShrink: 1, borderRadius: 32, overflow: "hidden" }}>
+        <BlurView
+          intensity={100} style={StyleSheet.absoluteFill}
+          tint={t.scheme === "dark" ? "systemThickMaterialDark" : "systemThickMaterialLight"}
+        />
+        {children}
+      </View>
+    </View>
+  );
+}
 
 /** Freccia del menulist di Safari iOS 26 (SF Symbol chevron.up.chevron.down, path di WebKit RenderThemeCocoa). */
 const SELECT_ARROW =
@@ -737,7 +756,7 @@ export function Select<T extends string>({
         style={[
           {
             height: 44, width: l.width, minWidth: 0, borderWidth: 1, borderRadius: l.r, backgroundColor: bg,
-            borderColor: bad ? (dark ? alpha(t.destructive, 0.5) : t.destructive) : t.input,
+            borderColor: bad ? (dark ? alpha(t.destructive, 0.5) : t.destructive) : anchor && look === "form" ? t.ring : t.input,
             boxShadow: bad ? ring(alpha(t.destructive, dark ? 0.4 : 0.2), 3) : undefined,
             opacity: disabled ? tokens.opacity.disabled : 1, justifyContent: "center",
           },
@@ -764,7 +783,7 @@ export function Select<T extends string>({
   );
 }
 
-/** Menu del `<select>` di Safari iOS: materiale sfocato, voci da 44 pt a 17 pt, spunta a sinistra. */
+/** Menu del `<select>` di Safari iOS: copre il campo, centrato su di esso, voci a 17 pt con la spunta a sinistra. */
 function SelectMenu({
   anchor, value, options, title, onSelect, onClose,
 }: {
@@ -778,61 +797,50 @@ function SelectMenu({
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const menuWidth = Math.min(Math.max(anchor.w, 250), width - 16);
-  const wanted = options.length * SELECT_ROW + 8;
-  const below = height - insets.bottom - anchor.y - anchor.h - 14;
-  const above = anchor.y - insets.top - 14;
+  const label = t.scheme === "dark" ? "#ffffff" : "#000000";
+  const wanted = Math.min(options.length * SELECT_ROW + 16, SELECT_MAX);
+  const below = height - insets.bottom - anchor.y - 8;
+  const above = anchor.y + anchor.h - insets.top - 8;
   const down = below >= wanted || below >= above;
-  const line = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border };
+  const maxHeight = Math.min(SELECT_MAX, down ? below : above);
   const selected = options.findIndex((o) => o.value === value);
   // La scelta corrente in terza posizione, senza scorrere oltre l'ultima voce.
-  const scrollable = Math.max(0, options.length * SELECT_ROW - (down ? below : above));
+  const scrollable = Math.max(0, options.length * SELECT_ROW + 16 - maxHeight);
   const offset = Math.min(Math.max(0, selected - 2) * SELECT_ROW, scrollable);
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Chiudi" style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View
-        accessibilityViewIsModal
+      <SystemPanel
         accessibilityRole="menu"
         accessibilityLabel={title}
         onAccessibilityEscape={onClose}
         style={{
-          position: "absolute", width: menuWidth, maxHeight: down ? below : above,
-          left: Math.min(Math.max(8, anchor.x), width - 8 - menuWidth),
-          ...(down ? { top: anchor.y + anchor.h + 6 } : { bottom: height - anchor.y + 6 }),
-          borderRadius: 13, boxShadow: "0 10px 40px 0 rgba(0,0,0,0.25)",
+          position: "absolute", width: SELECT_WIDTH, maxHeight,
+          left: Math.min(Math.max(8, anchor.x + (anchor.w - SELECT_WIDTH) / 2), width - 8 - SELECT_WIDTH),
+          ...(down ? { top: anchor.y + 2 } : { bottom: height - anchor.y - anchor.h + 2 }),
         }}
       >
-        <View style={{ flexShrink: 1, borderRadius: 13, overflow: "hidden" }}>
-          <BlurView
-            intensity={100} style={StyleSheet.absoluteFill}
-            tint={t.scheme === "dark" ? "systemThickMaterialDark" : "systemThickMaterialLight"}
-          />
-          <ScrollView style={{ flexGrow: 0 }} contentOffset={{ x: 0, y: offset }}>
-            {options.map((o, i) => (
-              <Pressable
-                key={o.value}
-                accessibilityRole="menuitem"
-                accessibilityState={{ selected: o.value === value, disabled: Boolean(o.disabled) }}
-                disabled={o.disabled}
-                onPress={() => onSelect(o.value)}
-                style={({ pressed }) => [
-                  {
-                    minHeight: SELECT_ROW, flexDirection: "row", alignItems: "center", paddingRight: 16, paddingVertical: 8,
-                    backgroundColor: pressed ? t.accent : "transparent", opacity: o.disabled ? tokens.opacity.disabled : 1,
-                  },
-                  i > 0 && line,
-                ]}
-              >
-                <View style={{ width: 36, alignItems: "center" }}>
-                  {o.value === value ? <Icon name="check" size={17} color={t.popoverForeground} /> : null}
-                </View>
-                <Txt size={17} style={{ flex: 1, color: t.popoverForeground, lineHeight: 22 }}>{o.label}</Txt>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      </View>
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: 8 }} contentOffset={{ x: 0, y: offset }}>
+          {options.map((o) => (
+            <Pressable
+              key={o.value}
+              accessibilityRole="menuitem"
+              accessibilityState={{ selected: o.value === value, disabled: Boolean(o.disabled) }}
+              disabled={o.disabled}
+              onPress={() => onSelect(o.value)}
+              style={({ pressed }) => ({
+                minHeight: SELECT_ROW, flexDirection: "row", alignItems: "center", paddingRight: 16, paddingVertical: 8,
+                backgroundColor: pressed ? alpha(label, 0.08) : "transparent", opacity: o.disabled ? tokens.opacity.disabled : 1,
+              })}
+            >
+              <View style={{ width: 43, paddingLeft: 10, alignItems: "center" }}>
+                {o.value === value ? <Icon name="check" size={16} color={label} /> : null}
+              </View>
+              <Txt size={17} style={{ flex: 1, color: label, lineHeight: 22 }}>{o.label}</Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </SystemPanel>
     </Modal>
   );
 }
@@ -965,8 +973,9 @@ export const DATE_INTRINSIC_WIDTH = 172;
 /**
  * `<input type="date">` / `type="datetime-local"` di Safari iOS con le classi di Input h-11: testo
  * "1 dic 2026[, 16:01]" (formati medium/short di WebKit LocalizedDateCache), vuoto senza valore,
- * senza icona. Al tocco si apre il calendario di sistema (in datetime con l'ora) con Annulla,
- * Cancella (svuota) e Imposta. `value` come l'input web: "aaaa-mm-gg" o "aaaa-mm-ggThh:mm", "" se
+ * senza icona. Al tocco si apre il calendario di sistema (in datetime con l'ora) e si comporta come in
+ * WebKit (WKDateTimeInputControl): ogni scelta vale subito, un campo vuoto prende la data di oggi,
+ * "Ripristina" svuota il campo, la spunta e il tocco fuori chiudono soltanto. `value` come l'input web: "aaaa-mm-gg" o "aaaa-mm-ggThh:mm", "" se
  * vuoto. `intrinsic`: larghezza 172; altrimenti si stira. `look="muted"`: PeriodPicker
  * (`bg-muted/60 rounded-xl border-transparent`). Con `label` è già dentro un Field.
  * `ref.focus()`: vedi useFocusHandle (non apre il selettore).
@@ -1010,17 +1019,24 @@ function DateInput({
 }) {
   const t = useTheme();
   const dark = t.scheme === "dark";
-  // Data scelta nel pannello aperto, prima di "Imposta"; null = chiuso.
-  const [draft, setDraft] = useState<Date | null>(null);
+  const c = SAFARI_CONTROL[t.scheme];
+  // Data mostrata dal calendario e valore del campo all'apertura; null = chiuso.
+  const [picker, setPicker] = useState<{ date: Date; initial: string } | null>(null);
+  const pick = (date: Date) => {
+    setPicker((p) => p && { ...p, date });
+    onChange(formatFieldDate(date, mode));
+  };
   const open = () => {
     Keyboard.dismiss();
-    setDraft(parseFieldDate(value, new Date()));
+    const date = parseFieldDate(value, new Date());
+    setPicker({ date, initial: value });
+    if (!value) onChange(formatFieldDate(date, mode));
   };
-  const close = () => setDraft(null);
-  const pick = (next: string) => {
-    close();
-    onChange(next);
+  const reset = () => {
+    setPicker((p) => p && { ...p, date: parseFieldDate(p.initial, new Date()) });
+    onChange("");
   };
+  const close = () => setPicker(null);
   const text = fieldDateText(value);
   const muted = look === "muted";
   const border = invalid ? (dark ? alpha(t.destructive, 0.5) : t.destructive) : muted ? "transparent" : t.input;
@@ -1032,7 +1048,7 @@ function DateInput({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ text: text || "vuoto" }}
-      accessibilityState={{ expanded: draft !== null }}
+      accessibilityState={{ expanded: picker !== null }}
       onPress={open}
       style={[
         {
@@ -1047,28 +1063,37 @@ function DateInput({
     >
       <Txt numberOfLines={1} tone={tone}>{text}</Txt>
     </Pressable>
-    {draft ? (
+    {picker ? (
       <Modal transparent visible animationType="fade" onRequestClose={close}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 16 }}>
-          <Pressable
-            accessibilityLabel="Chiudi" onPress={close}
-            style={[StyleSheet.absoluteFill, { backgroundColor: alpha(tokens.palette.black, 0.2) }]}
-          />
-          <View
-            accessibilityViewIsModal
-            onAccessibilityEscape={close}
-            style={{ width: "100%", maxWidth: 360, padding: 8, gap: 8, borderRadius: 13, backgroundColor: t.popover }}
-          >
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <Pressable accessibilityLabel="Chiudi" onPress={close} style={StyleSheet.absoluteFill} />
+          {/* Misure di Safari su iPhone 15: 352×460 con l'ora, calendario a filo, pulsanti da 48 a 11 dal fondo. */}
+          <SystemPanel onAccessibilityEscape={close}>
             <DateTimePicker
-              display="inline" mode={mode} value={draft} locale="it-IT" themeVariant={t.scheme}
-              onValueChange={(_e, d) => setDraft(d)} style={{ alignSelf: "stretch" }}
+              display="inline" mode={mode} value={picker.date} locale="it-IT" themeVariant={t.scheme}
+              onValueChange={(_e, d) => pick(d)} style={{ minWidth: 352, minHeight: mode === "datetime" ? 392 : undefined }}
             />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-              <Button variant="ghost" style={{ height: 44 }} onPress={close}>Annulla</Button>
-              <Button variant="ghost" style={{ height: 44 }} onPress={() => pick("")}>Cancella</Button>
-              <Button style={{ height: 44 }} onPress={() => pick(confirmedFieldValue(value, draft, mode))}>Imposta</Button>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 26, paddingTop: 9, paddingBottom: 11 }}>
+              <Pressable
+                accessibilityRole="button" onPress={reset}
+                style={({ pressed }) => ({
+                  height: 48, paddingHorizontal: 16, borderRadius: 24, justifyContent: "center",
+                  backgroundColor: alpha(c.label, pressed ? 0.12 : 0.045),
+                })}
+              >
+                <Txt size={17} weight="medium" style={{ color: c.label, lineHeight: 22 }}>Ripristina</Txt>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button" accessibilityLabel="Fine" onPress={close}
+                style={({ pressed }) => ({
+                  width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center",
+                  backgroundColor: c.done, opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <Icon name="check" size={26} color={CONTROL_MARK} />
+              </Pressable>
             </View>
-          </View>
+          </SystemPanel>
         </View>
       </Modal>
     ) : null}
@@ -1084,8 +1109,8 @@ function DateInput({
  * accent-color) con segno bianco (nero sopra un accento di luminanza > 0,5: non è il caso qui).
  */
 const SAFARI_CONTROL = {
-  light: { border: "rgba(60,60,67,0.6)", fill: "#ffffff", accent: "#007aff" },
-  dark: { border: "rgba(235,235,245,0.6)", fill: "#000000", accent: "#0a84ff" },
+  light: { border: "rgba(60,60,67,0.6)", fill: "#ffffff", accent: "#007aff", label: "#000000", done: "#0083f7" },
+  dark: { border: "rgba(235,235,245,0.6)", fill: "#000000", accent: "#0a84ff", label: "#ffffff", done: "#0091ff" },
 } as const;
 const CONTROL_MARK = "#ffffff";
 
@@ -1204,8 +1229,8 @@ export function Callout({ children, icon = "triangle-alert" }: { children: React
 // ---------------------------------------------------------------- tabelle
 
 /**
- * `<details>` con `<summary>` di Chrome: triangolo del marker (lato 0,62 em, testo a 1,086 em)
- * pieno a destra da chiuso, in giù da aperto. Default = ChartCard "Dati del grafico" (text-sm
+ * `<details>` con `<summary>` di Safari: il marker è il carattere ▶ (▼ da aperto) del font di
+ * sistema, col testo a 1,086 em. Default = ChartCard "Dati del grafico" (text-sm
  * muted, min-h-11 centrato); ChatChart: `size="xs" minHeight={0}`; Riconciliazione: `muted={false}
  * weight="semibold" minHeight={0} gap={8}`.
  */
@@ -1224,23 +1249,15 @@ export function Details({
   const t = useTheme();
   const [open, setOpen] = useState(defaultOpen);
   const fs = TEXT[size].fontSize;
-  const side = fs * 0.62;
-  const h = side * 0.875; // altezza del triangolo equilatero misurata (7,6 su 8,7 a 14px)
   const color = muted ? t.mutedForeground : t.foreground;
   return (
     <View style={{ gap: open ? gap : 0 }}>
       <Pressable
-        accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
+        accessibilityRole="button" accessibilityLabel={summary} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
         style={{ minHeight, flexDirection: "row", alignItems: "center" }}
       >
-        <View style={{ width: fs * 1.086, height: TEXT[size].lineHeight, justifyContent: "center" }}>
-          <Svg width={side} height={side} viewBox={`0 0 ${side} ${side}`} style={{ marginTop: 1.3 }}>
-            <Path
-              fill={color}
-              d={open ? `M0 ${(side - h) / 2} H${side} L${side / 2} ${(side + h) / 2} Z` : `M${(side - h) / 2} 0 V${side} L${(side + h) / 2} ${side / 2} Z`}
-            />
-          </Svg>
-        </View>
+        {/* U+FE0E: glifo di testo, non emoji. */}
+        <Txt size={size} weight={weight} numberOfLines={1} style={{ color, width: fs * 1.086 }}>{open ? "\u25BC\uFE0E" : "\u25B6\uFE0E"}</Txt>
         <Txt size={size} weight={weight} style={{ color, flexShrink: 1 }}>{summary}</Txt>
       </Pressable>
       {open ? children : null}

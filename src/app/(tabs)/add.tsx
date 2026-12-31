@@ -284,7 +284,8 @@ function FileTab() {
     );
   };
   return (
-    <View style={{ gap: 12 }}>
+    // Sulla web l'input file nascosto precede la zona e il gap di 12 vale anche per lui.
+    <View style={{ gap: 12, paddingTop: 12 }}>
       <Pressable
         accessibilityRole="button" accessibilityLabel="Seleziona o trascina i file degli scontrini"
         onPress={choose} onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)}
