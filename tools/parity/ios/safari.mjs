@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { HOOK, safariFlow, safariLogin, safariWelcome } from "./flows.mjs";
-import { env, HERE, run, startHook, startServer, startWeb } from "./lib.mjs";
+import { env, HERE, run, startHook, startServer, startWeb, themeOf } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const logs = path.join(OUT, "logs/safari");
@@ -21,10 +21,13 @@ try {
   server = await startServer({ webDir, certDir, port: Number(process.env.PORT ?? 8443), log: path.join(logs, "server.log") });
   web = await startWeb({ webDir, certDir, port: Number(process.env.WEB_PORT ?? 3100), log: path.join(logs, "next.log") });
   simctl("bootstatus", udid, "-b");
-  simctl("ui", udid, "appearance", "light");
 
   const done = new Set();
   hook = await startHook({
+    async before(id) {
+      simctl("ui", udid, "appearance", themeOf(id));
+      return "";
+    },
     async after(id) {
       simctl("io", udid, "screenshot", path.join(OUT, "safari", `${id}.png`));
       done.add(id);

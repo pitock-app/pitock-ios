@@ -171,6 +171,9 @@ export function shots() {
     .filter((shot) => !only || only.test(shot.id));
 }
 
+/** Tema del simulatore per le prove e le catture con id che finisce in "-scuro". */
+export const themeOf = (id) => (id.endsWith("-scuro") ? "dark" : "light");
+
 /** Larghezza e altezza dall'intestazione del PNG. */
 export function pngSize(file) {
   const head = fs.readFileSync(file).subarray(16, 24);

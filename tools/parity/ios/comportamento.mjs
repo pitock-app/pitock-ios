@@ -5,7 +5,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { behaviourFlows, HOOK, loginFlow } from "./flows.mjs";
-import { env, HERE, run, startHook, startServer } from "./lib.mjs";
+import { env, HERE, run, startHook, startServer, themeOf } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const dir = path.join(OUT, "comportamento");
@@ -26,7 +26,6 @@ try {
   server = await startServer({
     webDir: env("WEB_DIR"), certDir: env("CERT_DIR"), port: Number(process.env.PORT ?? 8443), log: path.join(logs, "server.log"),
   });
-  simctl("ui", udid, "appearance", "light");
   const { receipts } = await server.reset("default");
 
   const done = new Set();
@@ -34,8 +33,17 @@ try {
     // Se la prova precedente è fallita, il suo video è ancora in corso.
     async before(id) {
       await stopVideo();
-      video = spawn("xcrun", ["simctl", "io", udid, "recordVideo", "--codec", "h264", "--force", path.join(dir, `${id}.mp4`)], { stdio: "inherit" });
+      simctl("ui", udid, "appearance", themeOf(id));
+      video = spawn("xcrun", ["simctl", "io", udid, "recordVideo", "--codec", "h264", "--force", path.join(dir, `${id}.mp4`)], { stdio: ["ignore", "inherit", "pipe"] });
       video.on("error", (error) => console.log(`video ${id}: ${error.message}`));
+      // simctl avvisa quando la registrazione parte davvero: senza attesa si perdono le prime animazioni.
+      await new Promise((ready) => {
+        const timer = setTimeout(ready, 15_000);
+        video.stderr.on("data", (chunk) => {
+          process.stderr.write(chunk);
+          if (/recording started/i.test(chunk)) { clearTimeout(timer); ready(); }
+        });
+      });
       return "";
     },
     async after(id) {

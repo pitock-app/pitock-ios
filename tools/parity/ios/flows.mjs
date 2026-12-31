@@ -117,6 +117,21 @@ export function behaviourFlows(receipt, hook) {
       [command({ wait: "In sintesi" }), `- openLink: ${q(`pitock://receipt/${receipt}`)}`, command({ wait: "Zoom" })],
     ],
     "ritorno-da-sfondo": ["", [command({ wait: "In sintesi" }), "- pressKey: Home", "- launchApp:\n    stopApp: false", command({ wait: "In sintesi" })]],
+    "data-scuro": ["add", [...manual, command({ scrollTo: "Data e ora" }), command({ open: "Data e ora" })]],
+    "select-scuro": ["add", [...manual, command({ scrollTo: "Categoria" }), command({ open: "Categoria" })]],
+    "zoom-immagine": [
+      `receipt/${receipt}`,
+      [command({ wait: "Zoom 100%" }), command({ tap: "Ingrandisci" }), '- assertNotVisible: "Zoom 100%"', "- waitForAnimationToEnd",
+        '- swipe:\n    start: "70%, 45%"\n    end: "30%, 45%"\n    duration: 300'],
+    ],
+    "chat-tastiera": ["", [command({ tap: "Chiedi a Pitock" }), command({ wait: "Prova a chiedere" }), '- tapOn: "La tua domanda"', type("Quanto ho speso?")]],
+    // Il video mostra ingresso e uscita del toast.
+    "toast-swipe": [
+      `receipt/${receipt}`,
+      [command({ scrollTo: "Rilancia estrazione" }), command({ tap: "Rilancia estrazione" }), command({ wait: "Come nelle impostazioni" }),
+        command({ tap: "Rilancia" }), command({ wait: "Estrazione rilanciata" }), '- swipe:\n    start: "50%, 10%"\n    end: "50%, 2%"\n    duration: 200',
+        '- assertNotVisible: "Estrazione rilanciata.*"'],
+    ],
     "gesto-indietro": [
       "",
       [command({ tap: "Esci" }), command({ wait: "Entra in Pitock" }), command({ tap: "Registrati" }), command({ wait: "Registrati per iniziare" }),
@@ -144,7 +159,7 @@ const dismiss = (text) => `- tapOn:\n    text: ${q(text)}\n    optional: true`;
 export const safariFlow = (url, steps, { hook, id } = {}) =>
   [
     flow(
-      [`- openLink: ${q(url)}`, "- waitForAnimationToEnd", ...steps.map(command)],
+      [...(hook ? [call(hook, "before", id)] : []), `- openLink: ${q(url)}`, "- waitForAnimationToEnd", ...steps.map(command)],
       "com.apple.mobilesafari",
     ).trimEnd(),
     ...(hook ? [call(hook, "after", id)] : []),
