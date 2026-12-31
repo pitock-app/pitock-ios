@@ -118,7 +118,7 @@ export default function Account() {
             >
               Scarica i miei dati (JSON)
             </Button>
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL_URL)} style={{ minHeight: 44, justifyContent: "center" }}>
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL_URL)} hitSlop={12}>
               <Txt size="sm" style={{ textDecorationLine: "underline" }}>Termini e privacy</Txt>
             </Pressable>
           </View>

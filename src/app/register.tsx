@@ -28,7 +28,7 @@ function Consent({
         accessibilityRole="checkbox" accessibilityState={{ checked: value }}
         onPress={() => onChange(!value)} style={{ flexDirection: "row", gap: 8 }}
       >
-        <View style={{ marginTop: 4, justifyContent: "center" }}>
+        <View style={{ marginTop: 4, alignSelf: "flex-start" }}>
           <Checkbox checked={value} />
         </View>
         <Txt size="sm" style={{ flex: 1 }}>{children}</Txt>

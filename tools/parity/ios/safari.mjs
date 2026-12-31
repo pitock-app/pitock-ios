@@ -4,15 +4,15 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { safariFlow, safariLogin } from "./flows.mjs";
-import { env, HERE, run, startServer, startWeb } from "./lib.mjs";
+import { HOOK, safariFlow, safariLogin, safariWelcome } from "./flows.mjs";
+import { env, HERE, run, startHook, startServer, startWeb } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const logs = path.join(OUT, "logs/safari");
 for (const dir of [logs, path.join(OUT, "safari")]) fs.mkdirSync(dir, { recursive: true });
 const list = JSON.parse(fs.readFileSync(path.join(HERE, "safari.json"), "utf8"));
 
-let server, web;
+let server, web, hook;
 try {
   const udid = fs.readFileSync(path.join(OUT, "simulator.txt"), "utf8").trim();
   const simctl = (...args) => execFileSync("xcrun", ["simctl", ...args], { stdio: "inherit" });
@@ -23,38 +23,43 @@ try {
   simctl("bootstatus", udid, "-b");
   simctl("ui", udid, "appearance", "light");
 
-  const maestro = async (id, yaml) => {
-    const file = path.join(logs, `${id}.yaml`);
-    fs.writeFileSync(file, yaml);
-    const debug = ["--debug-output", path.join(logs, id), "--flatten-debug-output"];
-    await run("maestro", ["--device", udid, "test", "--no-reinstall-driver", ...debug, file], { timeout: 240_000 });
-  };
+  const done = new Set();
+  hook = await startHook({
+    async after(id) {
+      simctl("io", udid, "screenshot", path.join(OUT, "safari", `${id}.png`));
+      done.add(id);
+      console.log(`ok ${id}`);
+    },
+  });
+  fs.writeFileSync(path.join(logs, "hook.js"), HOOK);
+  await server.reset("default");
 
-  let logged = false;
+  const shot = (s) => [
+    s.id,
+    // Indirizzo sempre diverso: Safari ricarica anche se la pagina è già aperta.
+    safariFlow(`${web.url}${s.path}?scatto=${s.id}`, s.steps, { hook: hook.url, id: s.id }),
+  ];
   // Prima le pagine senza accesso: se l'accesso non riesce, quelle restano.
-  for (const shot of [...list].sort((a, b) => Number(a.auth !== false) - Number(b.auth !== false))) {
-    try {
-      await server.reset("default");
-      if (shot.auth !== false && !logged) {
-        await maestro("accesso", safariLogin(web.url));
-        logged = true;
-      }
-      // Indirizzo sempre diverso: Safari ricarica anche se la pagina è già aperta.
-      await maestro(shot.id, safariFlow(`${web.url}${shot.path}?scatto=${shot.id}`, shot.steps));
-      simctl("io", udid, "screenshot", path.join(OUT, "safari", `${shot.id}.png`));
-      console.log(`ok ${shot.id}`);
-    } catch (error) {
-      console.log(`mancata (facoltativa): ${shot.id} ${error.message.split("\n")[0]}`);
-      try {
-        simctl("io", udid, "screenshot", path.join(logs, `${shot.id}__fallita.png`));
-      } catch {}
-      // Senza accesso le altre pagine protette fallirebbero tutte allo stesso modo.
-      if (shot.auth !== false && !logged) break;
-    }
-  }
+  const flows = [
+    ["benvenuto", safariWelcome(web.url)],
+    ...list.filter((s) => s.auth === false).map(shot),
+    ["accesso", safariLogin(web.url)],
+    ...list.filter((s) => s.auth !== false).map(shot),
+  ];
+  const files = flows.map(([name, yaml]) => {
+    const file = path.join(logs, `${name}.yaml`);
+    fs.writeFileSync(file, yaml);
+    return file;
+  });
+  const debug = ["--debug-output", path.join(logs, "maestro"), "--flatten-debug-output"];
+  // Il passo della CI ha 15 minuti: si esce prima per chiudere server e web.
+  await run("maestro", ["--device", udid, "test", "--no-reinstall-driver", ...debug, ...files], { timeout: 12 * 60_000 })
+    .catch((error) => console.log(error.message));
+  for (const { id } of list) if (!done.has(id)) console.log(`mancata (facoltativa): ${id}`);
 } catch (error) {
   console.log(`catture Safari saltate: ${error.message}`);
 } finally {
+  hook?.stop();
   web?.stop();
   server?.stop();
 }

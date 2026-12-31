@@ -43,7 +43,7 @@
   { "name": "add-foto", "variants": ["default", "dark"], "path": { "app": "add", "web": "/add" },
     "steps": [{ "wait": "Aggiungi scontrino" }] },
   { "name": "add-file", "path": { "app": "add", "web": "/add" },
-    "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "File" }, { "wait": "Trascina qui gli scontrini" }] },
+    "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "File" }, { "wait": "Coda di caricamento" }] },
   { "name": "add-manuale", "variants": ["default", "dark", "scroll"], "path": { "app": "add", "web": "/add" },
     "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "Manuale" }, { "wait": "Esercente" }] },
 

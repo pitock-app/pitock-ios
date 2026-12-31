@@ -19,7 +19,8 @@ export function command(step) {
   if (s.fill) return `${field(s.fill.field)}\n- inputText: ${q(s.fill.value)}`;
   if (s.press) return `- pressKey: ${s.press}`;
   if (s.scrollTo) return `- scrollUntilVisible:\n    element: ${q(literal(s.scrollTo))}\n    centerElement: true`;
-  if (s.scrollEnd) return "- repeat:\n    times: 8\n    commands:\n      - scroll";
+  // Lanci veloci sul margine: `scroll` è lento e in 8 volte non arriva in fondo alla dashboard.
+  if (s.scrollEnd) return '- repeat:\n    times: 10\n    commands:\n      - swipe:\n          start: "3%, 70%"\n          end: "3%, 20%"\n          duration: 100';
   throw new Error(`passo sconosciuto: ${JSON.stringify(step)}`);
 }
 
@@ -46,16 +47,15 @@ if (!response.ok) throw new Error(response.body);
 output.route = response.body;
 `;
 
+const call = (hook, when, id) => `- runScript:\n    file: hook.js\n    env:\n      HOOK_URL: ${q(`${hook}/${when}?id=${id}`)}`;
+
 /** Come shotFlow, ma dati, tema e foto passano da `hook`: così un solo Maestro esegue tutte le schermate. */
-export const batchFlow = (shot, hook) => {
-  const call = (when) =>
-    `- runScript:\n    file: hook.js\n    env:\n      HOOK_URL: ${q(`${hook}/${when}?id=${shot.id}`)}`;
-  return [
-    flow([call("before"), ...open("${output.route}", false), ...shot.steps.map(command)]).trimEnd(),
-    call("after"),
+export const batchFlow = (shot, hook) =>
+  [
+    flow([call(hook, "before", shot.id), ...open("${output.route}", false), ...shot.steps.map(command)]).trimEnd(),
+    call(hook, "after", shot.id),
     "",
   ].join("\n");
-};
 
 export const loginFlow = () =>
   flow([
@@ -89,12 +89,32 @@ export const logoutFlow = () =>
     command({ wait: "Entra in Pitock" }),
   ]);
 
+const savePassword = `- extendedWaitUntil:
+    visible: "Not Now|Non ora"
+    timeout: 45000
+    optional: true
+- tapOn:
+    text: "Not Now|Non ora"
+    optional: true`;
+
 // Safari nello stesso simulatore: pagina aperta per URL, poi gli stessi tipi di passo.
 const dismiss = (text) => `- tapOn:\n    text: ${q(text)}\n    optional: true`;
 
-export const safariFlow = (url, steps) =>
+/** Con `hook` la foto la scatta safari.mjs a fine flusso. */
+export const safariFlow = (url, steps, { hook, id } = {}) =>
+  [
+    flow(
+      [`- openLink: ${q(url)}`, "- waitForAnimationToEnd", ...steps.map(command)],
+      "com.apple.mobilesafari",
+    ).trimEnd(),
+    ...(hook ? [call(hook, "after", id)] : []),
+    "",
+  ].join("\n");
+
+/** Prima apertura: via gli avvisi di benvenuto di Safari, che coprono la pagina e i suoi testi. */
+export const safariWelcome = (base) =>
   flow(
-    [`- openLink: ${q(url)}`, dismiss("Continua|Continue"), "- waitForAnimationToEnd", ...steps.map(command)],
+    [`- openLink: ${q(`${base}/login`)}`, dismiss("Continua|Continue"), "- waitForAnimationToEnd", dismiss("Chiudi|Close")],
     "com.apple.mobilesafari",
   );
 
@@ -102,12 +122,12 @@ export const safariLogin = (base) =>
   flow(
     [
       `- openLink: ${q(`${base}/login`)}`,
-      dismiss("Continua|Continue"),
       command({ wait: "Entra in Pitock" }),
-      command({ fill: { field: "Email", value: EMAIL } }),
+      // Prima la password: con la tastiera aperta dal campo Email, il campo Password resta coperto.
       command({ fill: { field: "Password", value: PASSWORD } }),
+      command({ fill: { field: "Email", value: EMAIL } }),
       command({ press: "Enter" }),
-      dismiss("Not Now|Non ora"),
+      savePassword,
       command({ wait: "Chiedi" }),
     ],
     "com.apple.mobilesafari",

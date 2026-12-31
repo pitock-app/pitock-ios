@@ -4,15 +4,16 @@ import { GestureDetector, usePanGesture, type PanGesture } from "react-native-ge
 import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, {
   Circle, Defs, G, Line as SvgLine, LinearGradient, Path, Polyline, RadialGradient, Rect, Stop,
-  Text as SvgText, TSpan,
+  Text as SvgText,
 } from "react-native-svg";
 import { readLayout, saveLayout } from "@/lib/preferences";
 import {
-  formatCompactCurrency, formatCurrency as money, formatDate, formatNumber, formatShare,
+  formatCurrency as money, formatDate, formatNumber, formatShare,
   formatShortDay,
 } from "@/lib/shared/format";
 import { DataTable, Details, ring, Txt } from "./components";
-import { AnimatedNumber, BarList, ChartTooltip, GridLines, niceTicks, useCountUp, XAxisLabels, YAxisLabels } from "./charts";
+import { AXIS, AnimatedNumber, BarList, ChartTooltip, GridLines, niceTicks, NodeLabel, useCountUp, XAxisLabels, YAxisLabels } from "./charts";
+import { compactCurrency } from "./compact";
 import { monotonePath } from "./ticks";
 import { intensity, spendingCalendar, weekdayRhythm } from "@/lib/shared/insights";
 import { mixOklab } from "./color";
@@ -47,9 +48,6 @@ export function useDashboardLayout() {
     reset: () => persistLayout({ order: [], closed: [] }),
   };
 }
-
-/** Importo compatto sugli assi, come `formatCompactCurrency` della web. */
-export const compact = (v: number) => formatCompactCurrency(v);
 
 /** Stessi colori fissi per categoria del sito (CATEGORY_COLORS), nella variante del tema. */
 const CATEGORIES = ["alimentari", "ristorazione", "carburante", "casa", "salute", "svago"];
@@ -325,7 +323,8 @@ export function Hero({
   const [w, onLayout] = useWidth();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const h = 96;
-  const max = Math.max(...series, 0.01);
+  // Senza YAxis recharts arrotonda comunque il dominio alla prima tacca oltre il massimo.
+  const max = niceTicks(Math.max(...series, 0)).at(-1) || 1;
   const x = (i: number) => (i / Math.max(series.length - 1, 1)) * w;
   const y = (v: number) => 4 + (h - 4) * (1 - v / max);
   const [sel, setSel] = useState<number | null>(null);
@@ -391,7 +390,8 @@ export function Hero({
                   />
                 </View>
               ))}
-              {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+              {/* Stessi padding e bordo delle card: con flex 1 contano nella larghezza. */}
+              {row.length === 1 ? <View style={{ flex: 1, padding: 12, borderWidth: 1, borderColor: "transparent" }} /> : null}
             </View>
           ))}
         </View>
@@ -527,7 +527,7 @@ export function AxisLine({
             <>
               <Svg width={w} height={H}>
                 <GridLines ys={ticks.map(y)} x1={L} x2={right} />
-                <YAxisLabels ticks={ticks} y={y} format={compact} />
+                <YAxisLabels ticks={ticks} y={y} format={compactCurrency} />
                 {average !== null ? (
                   <SvgLine x1={L} x2={right} y1={y(average)} y2={y(average)} stroke={t.mutedForeground} strokeWidth={1} opacity={0.6} />
                 ) : null}
@@ -601,7 +601,7 @@ export function ColumnChart({
             <>
               <Svg width={w} height={H}>
                 <GridLines ys={ticks.map(y)} x1={L} x2={right} dash={dashedGrid ? "2 4" : undefined} />
-                <YAxisLabels ticks={ticks} y={y} format={compact} />
+                <YAxisLabels ticks={ticks} y={y} format={compactCurrency} />
                 {sel !== null && !points[sel]?.parts ? (
                   <Rect x={L + step * sel} y={T} width={step} height={bottom - T} fill={t.soft} opacity={0.6} />
                 ) : null}
@@ -866,17 +866,19 @@ export function Sankey({
                 }}
               >
                 <Rect x={x} y={p.y} width={NODE} height={Math.max(p.h, 2)} rx={3} fill={colorOf(n)} opacity={dim ? 0.35 : 1} />
-                <SvgText
-                  x={left ? x - 8 : x + NODE + 8} y={p.y + p.h / 2 + 4} fontSize={12}
-                  textAnchor={left ? "end" : "start"} fill={t.foreground} opacity={dim ? 0.4 : 1}
-                >
-                  <TSpan fontWeight="600">{name(n)}</TSpan>
-                  <TSpan dx={6} fill={t.mutedForeground}>{formatCompactCurrency(value.get(i) ?? 0)}</TSpan>
-                </SvgText>
               </G>
             );
           })}
         </Svg>
+        {flow.nodes.map((n, i) => {
+          const p = pos.get(i)!, left = n.kind === "store";
+          return (
+            <NodeLabel
+              key={key(n)} name={name(n)} value={compactCurrency(value.get(i) ?? 0)} y={p.y + p.h / 2}
+              left={left ? undefined : xR + NODE + 8} right={left ? W - xL + 8 : undefined} dim={hot !== null && hot !== key(n)}
+            />
+          );
+        })}
         <ChartTooltip
           point={tip} area={{ x: 0, y: 0, width: W, height: H }}
           items={tip ? [{ name: tip.name, value: money(tip.value), color: t.popoverForeground }] : []}
@@ -998,7 +1000,7 @@ export function Heatmap({ daily, from, to }: { daily: Map<string, number>; from:
         <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-end" }}>
           {means.map((mean, i) => (
             <View key={i} style={{ flex: 1, alignItems: "center", gap: 4 }}>
-              <Txt size={10} tone="muted" style={{ fontVariant: ["tabular-nums"] }}>{mean > 0 ? formatCompactCurrency(mean) : "–"}</Txt>
+              <Txt size={10} tone="muted" style={{ fontVariant: ["tabular-nums"] }}>{mean > 0 ? compactCurrency(mean) : "–"}</Txt>
               <Animated.View
                 style={{
                   width: "100%", borderRadius: tokens.radius.md, height: top > 0 ? Math.max(4, (mean / top) * 64) : 4,
@@ -1087,9 +1089,9 @@ export function Scatter({
               <Svg width={w} height={H}>
                 <GridLines ys={yTicks.map(y)} x1={L} x2={w - R} />
                 {xTicks.map((v) => <SvgLine key={v} x1={x(v)} x2={x(v)} y1={T} y2={bottom} stroke={t.border} />)}
-                <YAxisLabels ticks={yTicks} y={y} format={compact} />
+                <YAxisLabels ticks={yTicks} y={y} format={compactCurrency} />
                 <XAxisLabels axisLine x1={L} x2={w - R} top={bottom} items={xTicks.map((v) => ({ x: x(v), label: String(v) }))} />
-                <SvgText x={(L + w - R) / 2} y={H - 8} fontSize={12} fill={t.mutedForeground} textAnchor="middle">Acquisti</SvgText>
+                <SvgText x={(L + w - R) / 2} y={H - 8} fontSize={12} letterSpacing={AXIS.letterSpacing} fill={t.mutedForeground} textAnchor="middle">Acquisti</SvgText>
                 {points.map((p, i) => (
                   <Circle
                     key={i} cx={x(p.x)} cy={y(p.y)} r={radius(p.size)} fill={p.color} fillOpacity={0.75}
@@ -1185,7 +1187,7 @@ export function MultiLine({
             <>
               <Svg width={w} height={H}>
                 <GridLines ys={ticks.map(y)} x1={L} x2={w - R} />
-                <YAxisLabels ticks={ticks} y={y} format={compact} />
+                <YAxisLabels ticks={ticks} y={y} format={compactCurrency} />
                 <XAxisLabels
                   axisLine x1={L} x2={w - R} top={bottom}
                   items={days.flatMap((d, i) => (i % step === 0 ? [{ x: x(d), label: formatShortDay(d) }] : []))}

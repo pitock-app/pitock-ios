@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line as SvgLine, Path, Polyline, Rect } from "react-native-svg";
 import { Button, DataTable, Details, ErrorText, Input, Txt } from "@/ui/components";
 import { AXIS, ChartTooltip, GridLines, XAxisLabels, YAxisLabels, niceTicks } from "@/ui/charts";
+import { compactCurrency } from "@/ui/compact";
 import { Icon } from "@/ui/icons";
 import { CHART_PIE_BEGIN, DURATION, EASING, PULSE } from "@/ui/motion";
 import { useTheme } from "@/ui/theme";
@@ -12,7 +13,7 @@ import { tokens } from "@/ui/tokens";
 import type { Schemas } from "@/lib/api";
 import { MAX_CHARS, useChat } from "@/lib/chat-store";
 import { LEGAL_URL } from "@/lib/legal";
-import { formatCompactCurrency, formatCurrency, formatPeriodKey } from "@/lib/shared/format";
+import { formatCurrency, formatPeriodKey } from "@/lib/shared/format";
 
 const EXAMPLES = [
   "Quanto ho speso di carne questo mese?",
@@ -121,7 +122,7 @@ function Lines({ chart, width, height }: PlotProps) {
       <Svg width={width} height={height}>
         <GridLines ys={ticks.map(y)} x1={x0} x2={x1} />
         {tip ? <SvgLine x1={x(tip.index)} x2={x(tip.index)} y1={8} y2={base} stroke={CURSOR} strokeWidth={1} /> : null}
-        <YAxisLabels ticks={ticks} y={y} format={formatCompactCurrency} />
+        <YAxisLabels ticks={ticks} y={y} format={compactCurrency} />
         <XAxisLabels
           axisLine x1={x0} x2={x1} top={base}
           // recharts non lascia uscire l'ultima etichetta dal grafico: ~5,5 dp per carattere

@@ -9,36 +9,63 @@ const OUT = process.env.OUT ?? path.join(HERE, "out");
 const insets = JSON.parse(fs.readFileSync(path.join(OUT, "insets.json"), "utf8"));
 fs.mkdirSync(path.join(OUT, "diff"), { recursive: true });
 
-// Quota di pixel rossi (diversi) nelle righe [from, to).
-function share(diff, from, to) {
-  let n = 0;
-  for (let i = from * diff.width * 4; i < to * diff.width * 4; i += 4)
-    if (diff.data[i] === 255 && diff.data[i + 1] === 0 && diff.data[i + 2] === 0) n++;
-  return ((100 * n) / (diff.width * (to - from))).toFixed(2);
+/** Solo l'area utile: l'app senza barra di stato e home indicator, che la web non ha. */
+function crop(png, top, height) {
+  const out = new PNG({ width: png.width, height });
+  PNG.bitblt(png, out, 0, top, png.width, height, 0, 0);
+  return out;
 }
 
-const rows = ["| schermata | totale % | area alta % | contenuto % | area bassa % |", "|---|---|---|---|---|"];
+/** Media dei pixel fisici di ogni punto. */
+function toPoints(png, scale) {
+  const [w, h] = [png.width / scale, Math.floor(png.height / scale)];
+  const data = new Float32Array(w * h * 3);
+  for (let y = 0; y < h * scale; y++)
+    for (let x = 0; x < png.width; x++)
+      for (let c = 0; c < 3; c++)
+        data[(Math.floor(y / scale) * w + Math.floor(x / scale)) * 3 + c] += png.data[(y * png.width + x) * 4 + c] / scale ** 2;
+  return { w, h, data };
+}
+
+/** % di punti di `a` senza un colore simile in `b` entro 2 pt: il criterio di approvazione. */
+function beyond(a, b, reach = 2, limit = 32) {
+  let n = 0;
+  for (let y = 0; y < a.h; y++)
+    for (let x = 0; x < a.w; x++) {
+      const i = (y * a.w + x) * 3;
+      let found = false;
+      for (let v = Math.max(0, y - reach); v <= Math.min(a.h - 1, y + reach) && !found; v++)
+        for (let u = Math.max(0, x - reach); u <= Math.min(a.w - 1, x + reach) && !found; u++) {
+          const j = (v * a.w + u) * 3;
+          found = [0, 1, 2].every((c) => Math.abs(a.data[i + c] - b.data[j + c]) <= limit);
+        }
+      if (!found) n++;
+    }
+  return (100 * n) / (a.w * a.h);
+}
+
+const rows = ["| schermata | pixel diversi % | oltre 2 pt % |", "|---|---|---|"];
 for (const { id } of shots()) {
   const [web, app] = ["web", "app"].map((side) => path.join(OUT, side, `${id}.png`));
   if (!fs.existsSync(web) || !fs.existsSync(app)) {
-    rows.push(`| ${id} | manca ${fs.existsSync(web) ? "app" : "web"} | | | |`);
+    rows.push(`| ${id} | manca ${fs.existsSync(web) ? "app" : "web"} | |`);
     continue;
   }
   try {
-    const { diff, pct } = compare(PNG.sync.read(fs.readFileSync(web)), PNG.sync.read(fs.readFileSync(app)));
+    const { scale, top, bottom, height } = insets;
+    const useful = (height - top - bottom) * scale;
+    const a = crop(PNG.sync.read(fs.readFileSync(web)), 0, useful);
+    const b = crop(PNG.sync.read(fs.readFileSync(app)), top * scale, useful);
+    const { diff, pct } = compare(a, b);
     fs.writeFileSync(path.join(OUT, "diff", `${id}.png`), PNG.sync.write(diff));
-    const top = insets.top * insets.scale;
-    const bottom = diff.height - insets.bottom * insets.scale;
-    rows.push(
-      `| ${id} | ${pct.toFixed(2)} | ${share(diff, 0, top)} | ${share(diff, top, bottom)} | ${share(diff, bottom, diff.height)} |`,
-    );
+    const [p, q] = [toPoints(a, scale), toPoints(b, scale)];
+    rows.push(`| ${id} | ${pct.toFixed(2)} | ${Math.max(beyond(p, q), beyond(q, p)).toFixed(2)} |`);
   } catch (error) {
-    rows.push(`| ${id} | ${error.message} | | | |`);
+    rows.push(`| ${id} | ${error.message} | |`);
   }
 }
 const report = [
-  `Dispositivo: ${insets.device}. Area alta ${insets.top} pt e bassa ${insets.bottom} pt (nominali):`,
-  "lì le differenze possono venire dalla safe area, che la web non ha. Nulla è mascherato.",
+  `Dispositivo: ${insets.device}. Confronto sull'area utile, senza barra di stato (${insets.top} pt) e home indicator (${insets.bottom} pt).`,
   "",
   ...rows,
   "",

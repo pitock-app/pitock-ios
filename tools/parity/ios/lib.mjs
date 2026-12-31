@@ -134,6 +134,24 @@ export async function startWeb({ webDir, certDir, port, log }) {
   return { url: `https://localhost:${port}`, stop };
 }
 
+/**
+ * Server locale chiamato dai flussi di Maestro (runScript): `steps[nome](id)` prepara o fotografa una
+ * schermata. Così tutte girano nella stessa sessione, senza riavviare Maestro ogni volta.
+ */
+export async function startHook(steps) {
+  const server = http.createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url, "http://127.0.0.1");
+      response.end(await steps[url.pathname.slice(1)](url.searchParams.get("id")));
+    } catch (error) {
+      console.error(error);
+      response.writeHead(500).end(error.message);
+    }
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${server.address().port}`, stop: () => server.close() };
+}
+
 export const screens = () => JSON.parse(fs.readFileSync(path.join(HERE, "screens.json"), "utf8"));
 
 /** Ogni voce di screens.json diventa uno scatto per variante. */

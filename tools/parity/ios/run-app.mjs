@@ -2,11 +2,10 @@
 // Variabili: WEB_DIR, CERT_DIR, APP_PATH; facoltative OUT e ONLY (espressione sugli id).
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { batchFlow, HOOK, loginFlow, logoutFlow, shotFlow } from "./flows.mjs";
-import { env, HERE, pngSize, run, screens, shots, startServer } from "./lib.mjs";
+import { env, HERE, pngSize, run, screens, shots, startHook, startServer } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const BUNDLE = "app.pitock";
@@ -141,32 +140,22 @@ try {
   let theme;
   const steps = {
     /** Dati e tema della schermata; risponde con il percorso da aprire. */
-    async before(shot) {
+    async before(id) {
+      const shot = list.find((s) => s.id === id);
       const data = await server.reset(shot.scenario);
       if (shot.theme !== theme) simctl("ui", udid, "appearance", shot.theme);
       theme = shot.theme;
       return shot.route.app.replace("{receipt}", data.receipts[1]);
     },
-    async after(shot, result) {
-      screenshot(shot.id);
+    async after(id) {
+      const result = results.find((r) => r.id === id);
+      screenshot(id);
       result.crash = crashed();
       result.ok = true;
-      console.log(`${result.crash ? "CRASH" : "ok"} ${shot.id}`);
-      return "";
+      console.log(`${result.crash ? "CRASH" : "ok"} ${id}`);
     },
   };
-  hook = http.createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url, "http://127.0.0.1");
-      const id = url.searchParams.get("id");
-      response.end(await steps[url.pathname.slice(1)](list.find((s) => s.id === id), results.find((r) => r.id === id)));
-    } catch (error) {
-      console.error(error);
-      response.writeHead(500).end(error.message);
-    }
-  });
-  await new Promise((done) => hook.listen(0, "127.0.0.1", done));
-  const hookUrl = `http://127.0.0.1:${hook.address().port}`;
+  hook = await startHook(steps);
   fs.writeFileSync(path.join(logs, "flows", "hook.js"), HOOK);
 
   // Prima le schermate senza accesso. Due giri: a volte il simulatore non risponde in tempo a un deep link.
@@ -178,7 +167,7 @@ try {
       try {
         await server.reset("default");
         // Anche al secondo giro: se il primo cambio di sessione è fallito, si riprova.
-        await maestro(`${session[0]}-${round}`, [session, ...missing.map((s) => [s.id, batchFlow(s, hookUrl)])], Infinity);
+        await maestro(`${session[0]}-${round}`, [session, ...missing.map((s) => [s.id, batchFlow(s, hook.url)])], Infinity);
       } catch (error) {
         console.log(`giro ${session[0]}-${round}: ${error.message}`);
       }
@@ -189,7 +178,7 @@ try {
 } finally {
   fs.writeFileSync(path.join(OUT, "results-app.json"), JSON.stringify(results, null, 1));
   logStream?.kill();
-  hook?.close();
+  hook?.stop();
   server?.stop();
   // Il simulatore resta acceso: safari.mjs lo riusa.
 }

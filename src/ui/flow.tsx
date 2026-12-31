@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ScrollView, View } from "react-native";
 import Animated, { useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText, TSpan } from "react-native-svg";
-import { ChartTooltip } from "@/ui/charts";
-import { compact } from "@/ui/dash";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { ChartTooltip, NodeLabel } from "@/ui/charts";
+import { compactCurrency } from "@/ui/compact";
 import { EASING } from "@/ui/motion";
 import { useTheme } from "@/ui/theme";
 import { Txt } from "@/ui/components";
@@ -137,29 +137,29 @@ export function AccountSankey({
             );
           })}
           {keys.map((k) => {
-            const p = pos.get(k)!, c = col.get(k)!, left = k === income;
+            const p = pos.get(k)!, c = col.get(k)!;
             const dim = hov.to !== null && hov.to !== k;
             return (
-              <G key={k}>
-                <Rect
-                  x={x(c)} y={MARGIN_Y + p.y} width={NODE_W} height={p.h} rx={3} fill={color(k)}
-                  opacity={dim ? 0.35 : 1}
-                  onPress={() => {
-                    touch(k);
-                    setTip(hov.to === k ? null : { x: x(c) + NODE_W / 2, y: MARGIN_Y + p.y + p.h / 2, name: k, value: size(k) });
-                  }}
-                />
-                <SvgText
-                  x={left ? x(c) - 8 : x(c) + NODE_W + 8} y={MARGIN_Y + p.y + p.h / 2 + 4} fontSize={12}
-                  textAnchor={left ? "end" : "start"} fill={t.text} opacity={dim ? 0.4 : 1}
-                >
-                  <TSpan fontWeight="600">{k}</TSpan>
-                  <TSpan dx={6} fill={t.muted}>{compact(size(k))}</TSpan>
-                </SvgText>
-              </G>
+              <Rect
+                key={k} x={x(c)} y={MARGIN_Y + p.y} width={NODE_W} height={p.h} rx={3} fill={color(k)}
+                opacity={dim ? 0.35 : 1}
+                onPress={() => {
+                  touch(k);
+                  setTip(hov.to === k ? null : { x: x(c) + NODE_W / 2, y: MARGIN_Y + p.y + p.h / 2, name: k, value: size(k) });
+                }}
+              />
             );
           })}
         </Svg>
+        {keys.map((k) => {
+          const p = pos.get(k)!, nx = x(col.get(k)!), left = k === income;
+          return (
+            <NodeLabel
+              key={k} name={k} value={compactCurrency(size(k))} y={MARGIN_Y + p.y + p.h / 2}
+              left={left ? undefined : nx + NODE_W + 8} right={left ? W - nx + 8 : undefined} dim={hov.to !== null && hov.to !== k}
+            />
+          );
+        })}
         <ChartTooltip
           point={tip} area={{ x: scrollX.current, y: 0, width: Math.min(width, W), height: H }} label=""
           items={tip ? [{ name: tip.name, value: money(tip.value), color: t.popoverForeground }] : []}

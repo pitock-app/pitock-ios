@@ -22,7 +22,7 @@ import { unwrap } from "@/lib/client";
 import { loadDataset } from "@/lib/dataset";
 import { capitalize, CATEGORIES, dayKey, formatDate, SOURCE_LABEL } from "@/lib/format";
 import {
-  formatCompactCurrency, formatCurrency as money, formatDayRange, formatNumber, formatPercentChange, formatPeriodKey,
+  formatCurrency as money, formatDayRange, formatNumber, formatPercentChange, formatPeriodKey,
   formatShare, formatShortDay, toRomeDateInput,
 } from "@/lib/shared/format";
 import {
@@ -40,17 +40,21 @@ import { personalInflation, spendingFlow, weekdayOf } from "@/lib/shared/insight
 import {
   formatComparison, priceChanges, priceHistory, savingsRanking, savingTips, storeComparison,
 } from "@/lib/shared/product-insights";
+import { compactCurrency } from "@/ui/compact";
 import { CATEGORY_LABEL } from "@/ui/labels";
 
 const WEEKDAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
 
-/** I momenti del periodo da scorrere, con aggancio all'inizio di ogni card (snap-mandatory). */
+/**
+ * I momenti del periodo da scorrere, con aggancio all'inizio di ogni card (snap-mandatory). La web non
+ * ha scroll-padding: la prima card si aggancia al bordo dello schermo, quindi niente padding a sinistra.
+ */
 function Highlights({ items }: { items: Omit<ComponentProps<typeof HighlightCard>, "index">[] }) {
   const [offsets, setOffsets] = useState<number[]>([]);
   return (
     <ScrollView
       horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToOffsets={offsets} snapToStart={false}
-      style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 8 }}
+      style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingRight: 16, paddingBottom: 8 }}
     >
       {items.map((p, i) => (
         <View
@@ -276,7 +280,7 @@ function AvoidabilityByPeriod({
         {levels.map((l) => (
           <Chip
             key={l} color={LEVEL_COLOR[l]} opacity={LEVEL_OPACITY(l)} label={levelName(l)}
-            value={formatCompactCurrency(rows.reduce((s, r) => s + Math.max(r.amounts[l], 0), 0))}
+            value={compactCurrency(rows.reduce((s, r) => s + Math.max(r.amounts[l], 0), 0))}
             onPress={() => setOpen({ level: l, period: null })}
           />
         ))}
@@ -853,7 +857,7 @@ export default function Dashboard() {
               setFilters({ store: n.store, category: n.category as Filters["category"] });
             }}
           />
-          {(data.isFetching && data.isPlaceholderData) || layout.customized ? (
+          {/* Sempre presente, anche vuota: sulla web lo stato nascosto tiene comunque il gap di 12. */}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             {data.isFetching && data.isPlaceholderData ? (
               <View accessibilityRole="progressbar" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -867,7 +871,6 @@ export default function Dashboard() {
               </Button>
             ) : null}
           </View>
-          ) : null}
         </View>
       {!valid ? null : data.isError ? (
         <ErrorCard

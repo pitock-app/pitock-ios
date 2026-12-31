@@ -1,4 +1,4 @@
-// Stesse schermate sulla web (WebKit, 393x852 a DPR 3), con lo stesso server di prova.
+// Stesse schermate sulla web (WebKit, 393x759 a DPR 3: iPhone 15 senza barra di stato e home indicator), con lo stesso server di prova.
 // Variabili: WEB_DIR (già compilata), CERT_DIR; facoltative OUT, ONLY, BROWSER.
 import fs from "node:fs";
 import path from "node:path";
@@ -61,7 +61,7 @@ try {
   async function open(options) {
     const context = await browser.newContext({
       userAgent: devices["iPhone 15"].userAgent,
-      viewport: { width: 393, height: 852 },
+      viewport: { width: 393, height: 759 },
       deviceScaleFactor: 3,
       isMobile: true,
       hasTouch: true,

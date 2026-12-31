@@ -57,6 +57,10 @@ export function Txt({
 }) {
   const t = useTheme();
   const ts = textStyle(size);
+  // Interlinea più stretta del carattere (leading-none): iOS taglia lo spazio sopra e alza il testo,
+  // il browser lo toglie metà sopra e metà sotto. 1.193 è l'altezza naturale di San Francisco.
+  const { fontSize = 16, lineHeight = 24 } = StyleSheet.flatten([ts, style]) as TextStyle;
+  const top = Math.max(0, (fontSize * 1.193 - lineHeight) / 2);
   return (
     <Text
       allowFontScaling={false}
@@ -68,6 +72,7 @@ export function Txt({
           fontWeight: WEIGHT[weight ?? (bold ? "bold" : "normal")],
           letterSpacing: tracking ? em(tokens.tracking[tracking], ts.fontSize as number) : undefined,
         },
+        top ? { top } : null,
         style,
       ]}
     />

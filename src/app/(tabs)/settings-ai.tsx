@@ -54,7 +54,7 @@ function ModeSwitch({ value, onChange }: { value: Schemas["AiMode"]; onChange: (
   const t = useTheme();
   return (
     <View accessibilityRole="radiogroup">
-      <Label style={{ marginBottom: 8 }}>Modalità</Label>
+      <Txt size="sm" weight="medium" style={{ marginBottom: 8 }}>Modalità</Txt>
       <View style={{ gap: 12 }}>
         {MODES.map((m) => {
           const on = value === m.value;

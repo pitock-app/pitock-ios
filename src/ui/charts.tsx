@@ -16,7 +16,7 @@ import { alpha, tokens } from "./tokens";
  * dy 0,355em; XAxis alto 30 con etichette a 8 sotto l'asse e dy 0,71em; CartesianGrid solo
  * orizzontale stroke border. Le tacche Y vengono da `niceTicks` (dominio [0, "auto"]).
  */
-export const AXIS = { fontSize: 12, yWidth: 56, xHeight: 30, tickOffset: 8 } as const;
+export const AXIS = { fontSize: 12, letterSpacing: -0.5, yWidth: 56, xHeight: 30, tickOffset: 8 } as const;
 export { niceTicks } from "./ticks";
 
 /** Linee orizzontali di CartesianGrid (`vertical={false}`) alle quote `ys`, da `x1` a `x2`. Da usare dentro un Svg. */
@@ -34,13 +34,29 @@ export function YAxisLabels({
     <>
       {ticks.map((v) => (
         <SvgText
-          key={v} x={left + width - AXIS.tickOffset} y={y(v) + AXIS.fontSize * 0.355} fontSize={AXIS.fontSize}
+          key={v} x={left + width - AXIS.tickOffset} y={y(v) + AXIS.fontSize * 0.355} fontSize={AXIS.fontSize} letterSpacing={AXIS.letterSpacing}
           fill={t.mutedForeground} textAnchor="end"
         >
           {format(v)}
         </SvgText>
       ))}
     </>
+  );
+}
+
+/**
+ * Etichetta di un nodo dei Sankey: nome e importo, a 8 dal nodo. È testo RN sopra l'Svg perché
+ * react-native-svg su iOS ancora ogni TSpan per conto suo: con textAnchor "end" l'importo finiva sul nodo.
+ */
+export function NodeLabel({
+  name, value, y, left, right, dim,
+}: { name: string; value: string; y: number; left?: number; right?: number; dim: boolean }) {
+  const text = { letterSpacing: AXIS.letterSpacing };
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", top: y - 8, left, right, flexDirection: "row", gap: 6, opacity: dim ? 0.4 : 1 }}>
+      <Txt size="xs" weight="semibold" style={text}>{name}</Txt>
+      <Txt size="xs" tone="muted" style={text}>{value}</Txt>
+    </View>
   );
 }
 
@@ -54,7 +70,7 @@ export function XAxisLabels({
       {axisLine ? <Line x1={x1} x2={x2} y1={top} y2={top} stroke={t.border} strokeWidth={1} /> : null}
       {items.map((i) => (
         <SvgText
-          key={`${i.x}-${i.label}`} x={i.x} y={top + AXIS.tickOffset + AXIS.fontSize * 0.71} fontSize={AXIS.fontSize}
+          key={`${i.x}-${i.label}`} x={i.x} y={top + AXIS.tickOffset + AXIS.fontSize * 0.71} fontSize={AXIS.fontSize} letterSpacing={AXIS.letterSpacing}
           fill={t.mutedForeground} textAnchor="middle"
         >
           {i.label}

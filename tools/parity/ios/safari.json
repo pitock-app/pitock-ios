@@ -2,6 +2,8 @@
   { "id": "register", "auth": false, "path": "/register", "steps": [{ "wait": "Crea un account" }] },
   { "id": "register-consensi", "auth": false, "path": "/register", "steps": [{ "wait": "Crea un account" }, { "scrollEnd": true }] },
 
+  { "id": "dialog-elimina", "path": "/receipts/00000000-0000-4000-8000-000000000058",
+    "steps": [{ "wait": "Bar Centrale" }, { "scrollTo": "Elimina" }, { "tap": "Elimina" }, { "wait": "Eliminare lo scontrino?" }] },
   { "id": "add-manuale", "path": "/add",
     "steps": [{ "wait": "Aggiungi scontrino" }, { "tap": "Manuale" }, { "wait": "Esercente" }, { "scrollTo": "Categoria" }] },
   { "id": "add-manuale-select-aperto", "path": "/add",

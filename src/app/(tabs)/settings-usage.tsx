@@ -7,6 +7,7 @@ import {
   Button, DataTable, Details, EmptyState, ErrorState, Field, Section, Select, Skeleton, Spinner, Txt,
 } from "@/ui/components";
 import { AXIS, ChartTooltip, GridLines, niceTicks, XAxisLabels, YAxisLabels } from "@/ui/charts";
+import { compactNumber } from "@/ui/compact";
 import { Icon } from "@/ui/icons";
 import { PROVIDER_LABEL } from "@/ui/labels";
 import { SettingsShell } from "@/ui/settings-shell";
@@ -16,7 +17,7 @@ import { api, type Schemas } from "@/lib/api";
 import { unwrap } from "@/lib/client";
 import { ApiError, queueErrorMessage } from "@/lib/errors";
 import {
-  formatCompactNumber, formatDateTime, formatNumber, formatShortDay, formatTokens, formatUsd,
+  formatDateTime, formatNumber, formatShortDay, formatTokens, formatUsd,
 } from "@/lib/shared/format";
 import { daysOfPeriod, isUsagePeriod, toUsageQuery, usagePeriods, type UsagePeriod } from "@/lib/shared/usage-period";
 
@@ -142,7 +143,7 @@ function TokenChart({ data }: { data: { day: string; input: number; output: numb
               </G>
             );
           })}
-          <YAxisLabels ticks={ticks} y={y} format={formatCompactNumber} width={Y_WIDTH} />
+          <YAxisLabels ticks={ticks} y={y} format={compactNumber} width={Y_WIDTH} />
           <XAxisLabels items={labels} top={bottom} axisLine x1={plot.x} x2={plot.x + plot.width} />
         </Svg>
         <ChartTooltip
@@ -295,7 +296,8 @@ function CallCard({ call }: { call: UsageCall }) {
           {label("Modello")}
           <View style={{ flex: 1 }}>
             <Txt size="xs" style={MONO}>{call.model}</Txt>
-            <Txt size="xs" tone="muted">{`${providerName(call.provider)} · ${KEY_SOURCE[call.keySource]}`}</Txt>
+            {/* Nel sito è inline in un <dd> text-sm: la riga è alta 20. */}
+            <Txt size="xs" tone="muted" style={{ lineHeight: 20 }}>{`${providerName(call.provider)} · ${KEY_SOURCE[call.keySource]}`}</Txt>
           </View>
         </View>
         <View style={row}>
