@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { loginFlow, logoutFlow, safariFlow, safariLogin, shotFlow } from "./flows.mjs";
-import { shots } from "./lib.mjs";
+import { run, shots } from "./lib.mjs";
 
 test("ogni schermata di screens.json diventa un flusso", () => {
   const list = shots();
@@ -20,4 +20,14 @@ test("catture Safari: ogni voce diventa un flusso", () => {
   const list = JSON.parse(fs.readFileSync(new URL("safari.json", import.meta.url), "utf8"));
   for (const shot of list) assert.match(safariFlow(`https://localhost:3100${shot.path}`, shot.steps), /mobilesafari/);
   assert.ok(safariLogin("https://localhost:3100"));
+});
+
+test("run: riporta uscita diversa da zero e tempo scaduto, senza bloccare Node", async () => {
+  let ticks = 0;
+  const timer = setInterval(() => ticks++, 10);
+  await run("sleep", ["0.2"]);
+  clearInterval(timer);
+  assert.ok(ticks > 5);
+  await assert.rejects(run("false", []), /uscita 1/);
+  await assert.rejects(run("sleep", ["5"], { timeout: 100 }), /interrotto/);
 });

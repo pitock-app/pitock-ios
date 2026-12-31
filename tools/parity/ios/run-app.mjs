@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loginFlow, logoutFlow, shotFlow } from "./flows.mjs";
-import { env, HERE, pngSize, screens, shots, startServer } from "./lib.mjs";
+import { env, HERE, pngSize, run, screens, shots, startServer } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const BUNDLE = "app.pitock";
@@ -48,16 +48,15 @@ function boot() {
 }
 
 let driverReady = false;
-function maestro(id, yaml) {
+async function maestro(id, yaml) {
   const file = path.join(logs, "flows", `${id}.yaml`);
   fs.writeFileSync(file, yaml);
   // La prima volta Maestro installa il suo driver sul simulatore: servono alcuni minuti.
   const reuse = driverReady ? ["--no-reinstall-driver"] : [];
   // Senza --flatten-debug-output i file finiscono in .maestro, cartella nascosta che l'artifact salta.
   const debug = ["--debug-output", path.join(logs, "maestro", id), "--flatten-debug-output"];
-  execFileSync("maestro", ["--device", udid, "test", ...reuse, ...debug, file], {
-    stdio: "inherit",
-    timeout: driverReady ? 240_000 : 600_000,
+  await run("maestro", ["--device", udid, "test", ...reuse, ...debug, file], {
+    timeout: driverReady ? 300_000 : 900_000,
     env: { ...process.env, MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000" },
   });
   driverReady = true;
@@ -113,8 +112,8 @@ try {
   // Prova breve: se fallisce non si esegue il resto.
   const [dashboard] = screens().filter((s) => s.name === "dashboard");
   try {
-    maestro("prova-login", loginFlow());
-    maestro("prova-dashboard", shotFlow({ steps: dashboard.steps }, ""));
+    await maestro("prova-login", loginFlow());
+    await maestro("prova-dashboard", shotFlow({ steps: dashboard.steps }, ""));
     screenshot("prova__dashboard");
     if (crashed()) throw new Error("crash dell'app");
     const served = fs.readFileSync(path.join(logs, "server.log"), "utf8");
@@ -142,14 +141,14 @@ try {
       const data = await server.reset(shot.scenario);
       if (shot.auth !== logged) {
         // Lo stato noto si aggiorna solo se il flusso riesce.
-        maestro(shot.auth ? "accesso" : "uscita", shot.auth ? loginFlow() : logoutFlow());
+        await maestro(shot.auth ? "accesso" : "uscita", shot.auth ? loginFlow() : logoutFlow());
         logged = shot.auth;
       }
       if (shot.theme !== theme) {
         simctl("ui", udid, "appearance", shot.theme);
         theme = shot.theme;
       }
-      maestro(shot.id, shotFlow(shot, shot.route.app.replace("{receipt}", data.receipts[1])));
+      await maestro(shot.id, shotFlow(shot, shot.route.app.replace("{receipt}", data.receipts[1])));
       screenshot(shot.id);
       result.ok = true;
     } catch (error) {

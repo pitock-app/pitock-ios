@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { safariFlow, safariLogin } from "./flows.mjs";
-import { env, HERE, startServer, startWeb } from "./lib.mjs";
+import { env, HERE, run, startServer, startWeb } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const logs = path.join(OUT, "logs/safari");
@@ -23,12 +23,11 @@ try {
   simctl("bootstatus", udid, "-b");
   simctl("ui", udid, "appearance", "light");
 
-  const maestro = (id, yaml) => {
+  const maestro = async (id, yaml) => {
     const file = path.join(logs, `${id}.yaml`);
     fs.writeFileSync(file, yaml);
-    execFileSync("maestro", ["--device", udid, "test", file, "--debug-output", path.join(logs, id)], {
-      stdio: "inherit", timeout: 180_000,
-    });
+    const debug = ["--debug-output", path.join(logs, id), "--flatten-debug-output"];
+    await run("maestro", ["--device", udid, "test", "--no-reinstall-driver", ...debug, file], { timeout: 240_000 });
   };
 
   let logged = false;
@@ -37,11 +36,11 @@ try {
     try {
       await server.reset("default");
       if (shot.auth !== false && !logged) {
-        maestro("accesso", safariLogin(web.url));
+        await maestro("accesso", safariLogin(web.url));
         logged = true;
       }
       // Indirizzo sempre diverso: Safari ricarica anche se la pagina è già aperta.
-      maestro(shot.id, safariFlow(`${web.url}${shot.path}?scatto=${shot.id}`, shot.steps));
+      await maestro(shot.id, safariFlow(`${web.url}${shot.path}?scatto=${shot.id}`, shot.steps));
       simctl("io", udid, "screenshot", path.join(OUT, "safari", `${shot.id}.png`));
       console.log(`ok ${shot.id}`);
     } catch (error) {

@@ -14,6 +14,19 @@ export const env = (name) => {
   return process.env[name];
 };
 
+/**
+ * Esegue un comando senza bloccare Node: durante i flussi di Maestro questo processo deve
+ * continuare a scrivere il log del server e a fare da proxy per la web.
+ */
+export const run = (command, args, options) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: "inherit", ...options });
+    child.on("error", reject);
+    child.on("exit", (code, signal) =>
+      code === 0 ? resolve() : reject(new Error(`${command}: ${signal ? `interrotto (${signal})` : `uscita ${code}`}`)),
+    );
+  });
+
 /** Richiesta HTTPS che accetta solo la CA di prova. */
 function secureFetch(url, ca, { method = "GET", headers = {}, body, timeout = 15_000 } = {}) {
   return new Promise((resolve, reject) => {

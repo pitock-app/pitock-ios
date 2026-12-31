@@ -10,7 +10,7 @@ const field = (name) => `- tapOn:\n    text: ${q(literal(name))}\n    index: 1`;
 
 export function command(step) {
   const s = step.app ?? step;
-  if (s.wait) return `- extendedWaitUntil:\n    visible: ${contains(s.wait)}\n    timeout: 30000`;
+  if (s.wait) return `- extendedWaitUntil:\n    visible: ${contains(s.wait)}\n    timeout: 60000`;
   if (s.tap) return `- tapOn: ${q(literal(s.tap))}`;
   if (s.focus) return field(s.focus);
   // Select e campi data: il nome accessibile è l'etichetta, a volte seguita da ": valore".
@@ -52,6 +52,11 @@ export const loginFlow = () =>
           id: "login-password"
       - inputText: ${q(PASSWORD)}
       - pressKey: Enter
+      # iOS propone di salvare la password, sul runner anche 30 s dopo l'invio, e copre l'app.
+      - extendedWaitUntil:
+          visible: "Not Now|Non ora"
+          timeout: 90000
+          optional: true
       - tapOn:
           text: "Not Now|Non ora"
           optional: true`,
