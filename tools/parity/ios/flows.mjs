@@ -31,6 +31,8 @@ const open = (route) => [
   `- openLink: ${q(`pitock:///${route}`)}`,
   // iOS può chiedere conferma al primo deep link.
   `- runFlow:\n    when:\n      visible: "Open|Apri"\n    commands:\n      - tapOn: "Open|Apri"`,
+  // Il primo avvio sul runner dura circa 40 s: prima di ogni passo si aspetta una schermata vera, non lo splash.
+  `- extendedWaitUntil:\n    visible: ".*(Chiedi a Pitock|Entra in Pitock|Registrati per iniziare).*"\n    timeout: 90000`,
   "- waitForAnimationToEnd",
 ];
 

@@ -12,7 +12,8 @@ test("ogni schermata di screens.json diventa un flusso", () => {
     assert.equal(typeof shot.route.web, "string", shot.id);
     assert.match(shotFlow(shot, shot.route.app), /^appId: app\.pitock\n---\n- stopApp/);
   }
-  assert.ok(loginFlow() && logoutFlow());
+  // Senza attesa, sullo splash l'accesso verrebbe saltato.
+  for (const flow of [loginFlow(), logoutFlow()]) assert.match(flow, /extendedWaitUntil:[^]*Entra in Pitock[^]*runFlow:/);
 });
 
 test("catture Safari: ogni voce diventa un flusso", () => {

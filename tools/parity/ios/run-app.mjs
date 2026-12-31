@@ -47,13 +47,18 @@ function boot() {
   simctl("install", udid, env("APP_PATH"));
 }
 
+let driverReady = false;
 function maestro(id, yaml) {
   const file = path.join(logs, "flows", `${id}.yaml`);
   fs.writeFileSync(file, yaml);
-  execFileSync("maestro", ["--device", udid, "test", file, "--debug-output", path.join(logs, "maestro", id)], {
+  // La prima volta Maestro installa il suo driver sul simulatore: servono alcuni minuti.
+  const reuse = driverReady ? ["--no-reinstall-driver"] : [];
+  execFileSync("maestro", ["--device", udid, "test", ...reuse, file, "--debug-output", path.join(logs, "maestro", id)], {
     stdio: "inherit",
-    timeout: 240_000,
+    timeout: driverReady ? 240_000 : 600_000,
+    env: { ...process.env, MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000" },
   });
+  driverReady = true;
 }
 
 const reports = path.join(os.homedir(), "Library/Logs/DiagnosticReports");
