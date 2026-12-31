@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { batchFlow, loginFlow, logoutFlow, safariFlow, safariLogin, shotFlow } from "./flows.mjs";
+import { batchFlow, behaviourFlows, loginFlow, logoutFlow, safariFlow, safariLogin, shotFlow } from "./flows.mjs";
 import { run, shots } from "./lib.mjs";
 
 test("ogni schermata di screens.json diventa un flusso", () => {
@@ -31,4 +31,8 @@ test("run: riporta uscita diversa da zero e tempo scaduto, senza bloccare Node",
   assert.ok(ticks > 5);
   await assert.rejects(run("false", []), /uscita 1/);
   await assert.rejects(run("sleep", ["5"], { timeout: 100 }), /interrotto/);
+});
+
+test("prove di comportamento: ogni flusso apre l'app e scatta", () => {
+  for (const [id, yaml] of behaviourFlows("abc", "http://127.0.0.1:1")) assert.match(yaml, new RegExp(`openLink[\\s\\S]*after\\?id=${id}`));
 });

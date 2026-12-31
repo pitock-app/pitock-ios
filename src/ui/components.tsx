@@ -1067,13 +1067,14 @@ function DateInput({
       <Modal transparent visible animationType="fade" onRequestClose={close}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <Pressable accessibilityLabel="Chiudi" onPress={close} style={StyleSheet.absoluteFill} />
-          {/* Misure di Safari su iPhone 15: 352×460 con l'ora, giorni ogni 48, pulsanti da 48 a 11 dal fondo, ombra larga su tutta la pagina. */}
+          {/* Misure di Safari su iPhone 15: 352×460 con l'ora e 352×413 senza, pulsanti da 48 a 11 dal fondo, ombra larga.
+              I giorni di Safari hanno 8 pt di margine ai lati: UIDatePicker non lo espone e, se stretto, abbassa anche le righe. */}
           <SystemPanel onAccessibilityEscape={close} style={{ boxShadow: "0 0 78px 45px rgba(0,0,0,0.094)" }}>
             <DateTimePicker
               display="inline" mode={mode} value={picker.date} locale="it-IT" themeVariant={t.scheme}
-              onValueChange={(_e, d) => pick(d)} style={{ marginHorizontal: 8, minWidth: 336, minHeight: mode === "datetime" ? 400 : undefined }}
+              onValueChange={(_e, d) => pick(d)} style={{ minWidth: 352, minHeight: mode === "datetime" ? 392 : 345 }}
             />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 26, paddingTop: mode === "datetime" ? 1 : 9, paddingBottom: 11 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 26, paddingTop: 9, paddingBottom: 11 }}>
               <Pressable
                 accessibilityRole="button" onPress={reset}
                 style={({ pressed }) => ({

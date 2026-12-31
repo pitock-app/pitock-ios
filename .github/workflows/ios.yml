@@ -138,6 +138,13 @@ jobs:
         working-directory: app/tools/parity/ios
         run: node safari.mjs
 
+      - name: Prove di comportamento (facoltativo)
+        if: ${{ !cancelled() && hashFiles('app/tools/parity/ios/out/smoke-ok') != '' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        working-directory: app/tools/parity/ios
+        run: node comportamento.mjs
+
       - name: Differenze
         if: ${{ !cancelled() && hashFiles('app/tools/parity/ios/out/smoke-ok') != '' }}
         working-directory: app/tools/parity/ios

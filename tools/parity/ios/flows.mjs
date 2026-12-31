@@ -89,6 +89,46 @@ export const logoutFlow = () =>
     command({ wait: "Entra in Pitock" }),
   ]);
 
+/** Prove di comportamento: coppie [id, flusso]. L'ultima esce dall'account. */
+export function behaviourFlows(receipt, hook) {
+  const back = '- swipe:\n    start: "0%, 50%"\n    end: "90%, 50%"\n    duration: 300';
+  const type = (text) => `- inputText: ${q(text)}`;
+  const manual = [command({ tap: "Manuale" }), command({ wait: "Esercente" })];
+  const checks = {
+    "filtri-dashboard": ["", [command({ wait: "In sintesi" }), command({ tap: "Filtri" })]],
+    "rilancia-tastiera": [
+      `receipt/${receipt}`,
+      [command({ scrollTo: "Rilancia estrazione" }), command({ tap: "Rilancia estrazione" }), command({ wait: "Come nelle impostazioni" }),
+        '- tapOn:\n    text: "Modello.*"\n    index: 1', type("gpt-5-mini"), command({ wait: "Annulla" })],
+    ],
+    "campi-tastiera": ["add", [...manual, field("Esercente"), type("Bar"), command({ press: "Enter" }), field("Totale"), type("12,50"), '- assertVisible: "12,50"']],
+    "select-scelta": [
+      "add",
+      [...manual, command({ scrollTo: "Categoria" }), command({ open: "Categoria" }), command({ tap: "Trasporti" }),
+        '- assertNotVisible: "Ristorazione"', command({ wait: "Trasporti" })],
+    ],
+    "data-ripristina": [
+      "add",
+      [...manual, command({ scrollTo: "Data e ora" }), command({ open: "Data e ora" }), command({ tap: "Ripristina" }), command({ tap: "Fine" }),
+        '- assertNotVisible: "Ripristina"'],
+    ],
+    "link-app-aperta": [
+      "",
+      [command({ wait: "In sintesi" }), `- openLink: ${q(`pitock://receipt/${receipt}`)}`, command({ wait: "Zoom" })],
+    ],
+    "ritorno-da-sfondo": ["", [command({ wait: "In sintesi" }), "- pressKey: Home", "- launchApp:\n    stopApp: false", command({ wait: "In sintesi" })]],
+    "gesto-indietro": [
+      "",
+      [command({ tap: "Esci" }), command({ wait: "Entra in Pitock" }), command({ tap: "Registrati" }), command({ wait: "Registrati per iniziare" }),
+        back, command({ wait: "Entra in Pitock" })],
+    ],
+  };
+  return Object.entries(checks).map(([id, [route, steps]]) => [
+    id,
+    [flow([...open(route, false), call(hook, "before", id), ...steps]).trimEnd(), call(hook, "after", id), ""].join("\n"),
+  ]);
+}
+
 const savePassword = `- extendedWaitUntil:
     visible: "Not Now|Non ora"
     timeout: 45000
