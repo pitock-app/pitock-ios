@@ -130,7 +130,8 @@ export function behaviourFlows(receipt, hook) {
     "toast-swipe": [
       `receipt/${receipt}`,
       [command({ scrollTo: "Rilancia estrazione" }), command({ tap: "Rilancia estrazione" }), command({ wait: "Come nelle impostazioni" }),
-        command({ tap: "Rilancia" }), command({ wait: "Estrazione rilanciata" }), '- swipe:\n    start: "50%, 10%"\n    end: "50%, 2%"\n    duration: 200',
+        // Senza limite Maestro aspetta lo schermo fermo, più a lungo di quanto duri il toast.
+        '- tapOn:\n    text: "Rilancia"\n    waitToSettleTimeoutMs: 500', command({ wait: "Estrazione rilanciata" }), '- swipe:\n    start: "50%, 10%"\n    end: "50%, 2%"\n    duration: 200',
         '- assertNotVisible: "Estrazione rilanciata.*"'],
     ],
     // Foto già presenti nel simulatore: la scelta avviene nel selettore di sistema.
