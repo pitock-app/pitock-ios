@@ -15,6 +15,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const fromWeb = (file) => import(pathToFileURL(path.resolve(WEB_DIR, file)).href);
 const { getResponse } = await fromWeb("node_modules/msw/lib/core/index.js");
 const { handlers, resetMockDb, mockTiming } = await fromWeb("src/mocks/index.ts");
+const { rememberMockFile } = await fromWeb("src/lib/storage/mock-files.ts");
 const { MOCK_USER_ID, createMockAccessToken } = await fromWeb("src/lib/auth/mock-session.ts");
 
 // Id a contatore: stessi dati, stessi id a ogni riavvio.
@@ -145,6 +146,13 @@ async function handle(request) {
   }
   if (url.pathname.startsWith("/auth/v1/")) return auth(request, url);
   if (url.pathname.startsWith("/storage/v1/object/sign/receipts/")) return storage(url);
+  const upload = "/storage/v1/object/upload/sign/receipts/";
+  if (request.method === "PUT" && url.pathname.startsWith(upload)) {
+    const file = await request.blob();
+    if (!file.size) return json({ error: "file vuoto" }, 400);
+    rememberMockFile(decodeURIComponent(url.pathname.slice(upload.length)), file);
+    return json({ Key: url.pathname.slice(upload.length) });
+  }
 
   const email = emailOf(request.headers.get("authorization"));
   if (!email) return json({ error: { code: "UNAUTHORIZED", message: "Token mancante", requestId: "prova" } }, 401);

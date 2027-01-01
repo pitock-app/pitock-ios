@@ -18,7 +18,7 @@ export function command(step) {
   if (s.open) return `- tapOn:\n    text: ${q(`${literal(s.open)}(:.*)?`)}\n    index: 1`;
   if (s.fill) return `${field(s.fill.field)}\n- inputText: ${q(s.fill.value)}`;
   if (s.press) return `- pressKey: ${s.press}`;
-  if (s.scrollTo) return `- scrollUntilVisible:\n    element: ${q(literal(s.scrollTo))}\n    centerElement: true`;
+  if (s.scrollTo) return `- scrollUntilVisible:\n    element: ${q(literal(s.scrollTo))}\n    centerElement: true\n    timeout: 60000`;
   // Lanci veloci sul margine: `scroll` è lento e in 8 volte non arriva in fondo alla dashboard.
   if (s.scrollEnd) return '- repeat:\n    times: 10\n    commands:\n      - swipe:\n          start: "3%, 70%"\n          end: "3%, 20%"\n          duration: 100';
   throw new Error(`passo sconosciuto: ${JSON.stringify(step)}`);
@@ -89,7 +89,7 @@ export const logoutFlow = () =>
     command({ wait: "Entra in Pitock" }),
   ]);
 
-/** Prove di comportamento: coppie [id, flusso]. L'ultima esce dall'account. */
+/** Prove di comportamento: coppie [id, flusso]. Da "gesto-indietro" in poi si è usciti dall'account. */
 export function behaviourFlows(receipt, hook) {
   const back = '- swipe:\n    start: "0%, 50%"\n    end: "90%, 50%"\n    duration: 300';
   const type = (text) => `- inputText: ${q(text)}`;
@@ -132,11 +132,27 @@ export function behaviourFlows(receipt, hook) {
         command({ tap: "Rilancia" }), command({ wait: "Estrazione rilanciata" }), '- swipe:\n    start: "50%, 10%"\n    end: "50%, 2%"\n    duration: 200',
         '- assertNotVisible: "Estrazione rilanciata.*"'],
     ],
+    // Foto già presenti nel simulatore: la scelta avviene nel selettore di sistema.
+    "carica-foto": [
+      "add",
+      [command({ wait: "Scatta foto" }), command({ tap: "Carica una foto" }), '- tapOn:\n    text: "(Foto|Photo|Immagine|Image),.*"\n    index: 0',
+        command({ tap: "Usa questa foto" }), command({ scrollTo: "Coda di caricamento" }),
+        '- extendedWaitUntil:\n    visible: "Pronto|Da controllare"\n    timeout: 60000', command({ scrollTo: "Correggi" })],
+    ],
+    "modello-ia": [
+      "settings-ai",
+      [command({ wait: "La mia chiave" }), '- tapOn: "La mia chiave.*"', command({ scrollTo: "Provider" }), command({ open: "Provider" }), command({ tap: "OpenRouter" }),
+        command({ scrollTo: "Modello preferito" }), '- tapOn:\n    text: "Modello preferito.*"\n    index: 1', type("llama"),
+        '- tapOn: ".*Llama 4 Scout.*"', command({ wait: "meta-llama/llama-4-scout" })],
+    ],
+    // Codice non valido: chi è già entrato torna alla Dashboard, chi è uscito all'accesso. Mai una pagina vuota.
+    "link-accesso": ["auth/callback?code=prova", [command({ wait: "In sintesi" })]],
     "gesto-indietro": [
       "",
       [command({ tap: "Esci" }), command({ wait: "Entra in Pitock" }), command({ tap: "Registrati" }), command({ wait: "Registrati per iniziare" }),
         back, command({ wait: "Entra in Pitock" })],
     ],
+    "link-accesso-uscito": ["auth/callback?code=prova", [command({ wait: "Entra in Pitock" })]],
   };
   return Object.entries(checks).map(([id, [route, steps]]) => [
     id,

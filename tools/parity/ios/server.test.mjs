@@ -116,3 +116,15 @@ test("scenari vuoto, errore, lento, attesa", async () => {
   await assert.rejects(server.fetch("/v1/receipts", { headers: { authorization: `Bearer ${token}` }, timeout: 1000 }));
   assert.equal((await call("/__reset?scenario=boh")).status, 400);
 });
+
+test("caricamento di un file: URL firmato, PUT, conferma", async () => {
+  const token = await login();
+  await call("/__reset");
+  const send = (route, body) => call(route, token, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const target = await send("/v1/receipts/upload-url", { source: "file", sha256: "a".repeat(64), mimeType: "image/jpeg", sizeBytes: 3 });
+  assert.equal(target.status, 201);
+  assert.equal((await send(`/v1/receipts/${target.body.receiptId}/complete`, {})).status, 409);
+  const { error } = await supabase.storage.from("receipts").uploadToSignedUrl(target.body.path, target.body.token, new Uint8Array([1, 2, 3]), { contentType: "image/jpeg" });
+  assert.equal(error, null);
+  assert.equal((await send(`/v1/receipts/${target.body.receiptId}/complete`, {})).status, 202);
+});
