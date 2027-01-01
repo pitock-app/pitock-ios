@@ -137,7 +137,10 @@ export function behaviourFlows(receipt, hook) {
     // Foto già presenti nel simulatore: la scelta avviene nel selettore di sistema.
     "carica-foto": [
       "add",
-      [command({ wait: "Scatta foto" }), command({ tap: "Carica una foto" }), '- tapOn:\n    text: "(Foto|Photo|Immagine|Image),.*"\n    index: 0',
+      [command({ wait: "Scatta foto" }), command({ tap: "Carica una foto" }),
+        // Un tocco mentre il selettore si sta ancora aprendo va perso.
+        '- extendedWaitUntil:\n    visible: "(Foto|Photo|Immagine|Image),.*"\n    timeout: 60000', "- waitForAnimationToEnd",
+        '- tapOn:\n    text: "(Foto|Photo|Immagine|Image),.*"\n    index: 0\n    retryTapIfNoChange: true',
         command({ tap: "Usa questa foto" }), command({ scrollTo: "Coda di caricamento" }),
         '- extendedWaitUntil:\n    visible: "Pronto|Da controllare"\n    timeout: 60000', command({ scrollTo: "Correggi" })],
     ],
