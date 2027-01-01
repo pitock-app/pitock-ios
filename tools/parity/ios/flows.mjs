@@ -32,7 +32,8 @@ const open = (route, hook, confirm = true) => [
   call(hook, "open", `pitock:///${route}`),
   // iOS può chiedere conferma al primo deep link; il controllo costa 8 s, quindi si fa solo dove serve.
   ...(confirm
-    ? [`- runFlow:\n    when:\n      visible: "Open|Apri"\n    commands:\n      - tapOn: "Open|Apri"`]
+    ? [`- extendedWaitUntil:\n    visible: "Open|Apri|.*(Chiedi a Pitock|Entra in Pitock|Registrati per iniziare).*"\n    timeout: 90000`,
+      `- runFlow:\n    when:\n      visible: "Open|Apri"\n    commands:\n      - tapOn: "Open|Apri"`]
     : []),
   // Il primo avvio sul runner dura circa 40 s: prima di ogni passo si aspetta una schermata vera, non lo splash.
   `- extendedWaitUntil:\n    visible: ".*(Chiedi a Pitock|Entra in Pitock|Registrati per iniziare).*"\n    timeout: 90000`,
@@ -143,7 +144,7 @@ export function behaviourFlows(receipt, hook) {
       "settings-ai",
       [command({ wait: "La mia chiave" }), '- tapOn: "La mia chiave.*"', command({ scrollTo: "Provider" }), command({ open: "Provider" }), command({ tap: "OpenRouter" }),
         command({ scrollTo: "Modello preferito" }), '- tapOn:\n    text: "Modello preferito.*"\n    index: 1', type("llama"),
-        '- tapOn: ".*Llama 4 Scout.*"', command({ wait: "meta-llama/llama-4-scout" })],
+        '- tapOn: ".*Llama 4 Scout.*"', command({ wait: "Meta: Llama 4 Scout (meta-llama/llama-4-scout)" })],
     ],
     // Codice non valido: chi è già entrato torna alla Dashboard, chi è uscito all'accesso. Mai una pagina vuota.
     "link-accesso": ["auth/callback?code=prova", [command({ wait: "In sintesi" })]],
