@@ -123,7 +123,12 @@ try {
   const [dashboard] = screens().filter((s) => s.name === "dashboard");
   try {
     await maestro("prova-login", [["prova-login", loginFlow(hook.url)]]);
-    await maestro("prova-dashboard", [["prova-dashboard", shotFlow({ steps: dashboard.steps }, "", hook.url)]]);
+    const smoke = () => maestro("prova-dashboard", [["prova-dashboard", shotFlow({ steps: dashboard.steps }, "", hook.url)]]);
+    // Sui runner lenti trustd a volte non risponde alla verifica del certificato e l'app resta in caricamento.
+    await smoke().catch((error) => {
+      console.log(`prova-dashboard, secondo tentativo: ${error.message}`);
+      return smoke();
+    });
     screenshot("prova__dashboard");
     if (crashed()) throw new Error("crash dell'app");
     const served = fs.readFileSync(path.join(logs, "server.log"), "utf8");
