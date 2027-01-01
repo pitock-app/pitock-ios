@@ -680,6 +680,10 @@ function SystemPanel({ children, style, ...props }: ViewProps) {
           intensity={100} style={StyleSheet.absoluteFill}
           tint={t.scheme === "dark" ? "systemThickMaterialDark" : "systemThickMaterialLight"}
         />
+        {/* Il materiale scuro di RN è grigio neutro; quello di Safari prende il blu della pagina e ha un filo chiaro sul bordo. */}
+        {t.scheme === "dark" ? (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 32, borderWidth: 1, borderColor: "rgb(43,58,83)", backgroundColor: "rgba(17,25,38,0.8)" }]} />
+        ) : null}
         {children}
       </View>
     </View>

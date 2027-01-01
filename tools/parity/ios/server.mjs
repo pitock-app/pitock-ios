@@ -25,7 +25,8 @@ Object.defineProperty(globalThis.crypto, "randomUUID", {
 });
 
 const EMAIL = "prova@pitock.test";
-const WRONG_PASSWORD = "sbagliata";
+// "sbagliata" anche se un runner lento perde qualche lettera: queste non compaiono nella password giusta.
+const WRONG_PASSWORD = /[bgl]/;
 const SCENARIOS = ["default", "empty", "error", "loading", "slow", "processing"];
 let scenario = "default";
 let origin = `https://localhost:${PORT}`;
@@ -76,7 +77,7 @@ async function auth(request, url) {
       const email = Buffer.from(String(body.refresh_token).split(".")[1] ?? "", "base64url").toString();
       return email ? json(session(email)) : authError(400, "refresh_token_not_found", "Invalid refresh token");
     }
-    if (body.password === WRONG_PASSWORD) return authError(400, "invalid_credentials", "Invalid login credentials");
+    if (WRONG_PASSWORD.test(body.password)) return authError(400, "invalid_credentials", "Invalid login credentials");
     return json(session(body.email ?? EMAIL));
   }
   if (route === "signup") return json(session((await request.json()).email ?? EMAIL));

@@ -124,7 +124,7 @@ export function behaviourFlows(receipt, hook) {
       [command({ wait: "Zoom 100%" }), command({ tap: "Ingrandisci" }), '- assertNotVisible: "Zoom 100%"', "- waitForAnimationToEnd",
         '- swipe:\n    start: "70%, 45%"\n    end: "30%, 45%"\n    duration: 300'],
     ],
-    "chat-tastiera": ["", [command({ tap: "Chiedi a Pitock" }), command({ wait: "Prova a chiedere" }), '- tapOn: "La tua domanda"', type("Quanto ho speso?")]],
+    "chat-tastiera": ["", [command({ tap: "Chiedi a Pitock" }), command({ wait: "Prova a chiedere" }), '- tapOn: "La tua domanda.*"', type("Quanto ho speso?")]],
     // Il video mostra ingresso e uscita del toast.
     "toast-swipe": [
       `receipt/${receipt}`,
