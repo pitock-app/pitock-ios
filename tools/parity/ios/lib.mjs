@@ -152,6 +152,12 @@ export async function startHook(steps) {
   return { url: `http://127.0.0.1:${server.address().port}`, stop: () => server.close() };
 }
 
+/** Passo `open` dell'hook: su un runner lento `simctl openurl` scade anche se l'app si apre. Qui non si aspetta: decide l'attesa nel flusso. */
+export const openLink = (udid) => (url) => {
+  spawn("xcrun", ["simctl", "openurl", udid, url], { stdio: ["ignore", "ignore", "inherit"] }).on("error", console.error);
+  return "";
+};
+
 export const screens = () => JSON.parse(fs.readFileSync(path.join(HERE, "screens.json"), "utf8"));
 
 /** Ogni voce di screens.json diventa uno scatto per variante. */

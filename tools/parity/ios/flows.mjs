@@ -27,9 +27,9 @@ export function command(step) {
 const flow = (commands, appId = "app.pitock") => [`appId: ${appId}`, "---", ...commands, "- waitForAnimationToEnd", ""].join("\n");
 
 /** Avvio a freddo dal deep link: ad app aperta alcuni percorsi non navigano. */
-const open = (route, confirm = true) => [
+const open = (route, hook, confirm = true) => [
   "- stopApp",
-  `- openLink: ${q(`pitock:///${route}`)}`,
+  call(hook, "open", `pitock:///${route}`),
   // iOS può chiedere conferma al primo deep link; il controllo costa 8 s, quindi si fa solo dove serve.
   ...(confirm
     ? [`- runFlow:\n    when:\n      visible: "Open|Apri"\n    commands:\n      - tapOn: "Open|Apri"`]
@@ -39,7 +39,7 @@ const open = (route, confirm = true) => [
   "- waitForAnimationToEnd",
 ];
 
-export const shotFlow = (shot, route) => flow([...open(route), ...shot.steps.map(command)]);
+export const shotFlow = (shot, route, hook) => flow([...open(route, hook), ...shot.steps.map(command)]);
 
 /** Chiamato dai flussi: run-app.mjs prepara la schermata o la fotografa. Sta accanto ai flussi. */
 export const HOOK = `const response = http.get(HOOK_URL);
@@ -52,14 +52,14 @@ const call = (hook, when, id) => `- runScript:\n    file: hook.js\n    env:\n   
 /** Come shotFlow, ma dati, tema e foto passano da `hook`: così un solo Maestro esegue tutte le schermate. */
 export const batchFlow = (shot, hook) =>
   [
-    flow([call(hook, "before", shot.id), ...open("${output.route}", false), ...shot.steps.map(command)]).trimEnd(),
+    flow([call(hook, "before", shot.id), ...open("${output.route}", hook, false), ...shot.steps.map(command)]).trimEnd(),
     call(hook, "after", shot.id),
     "",
   ].join("\n");
 
-export const loginFlow = () =>
+export const loginFlow = (hook) =>
   flow([
-    ...open("login"),
+    ...open("login", hook),
     `- runFlow:
     when:
       visible: "Entra in Pitock.*"
@@ -82,9 +82,9 @@ export const loginFlow = () =>
     command({ wait: "Chiedi a Pitock" }),
   ]);
 
-export const logoutFlow = () =>
+export const logoutFlow = (hook) =>
   flow([
-    ...open(""),
+    ...open("", hook),
     `- runFlow:\n    when:\n      visible: "Esci"\n    commands:\n      - tapOn: "Esci"`,
     command({ wait: "Entra in Pitock" }),
   ]);
@@ -114,7 +114,7 @@ export function behaviourFlows(receipt, hook) {
     ],
     "link-app-aperta": [
       "",
-      [command({ wait: "In sintesi" }), `- openLink: ${q(`pitock://receipt/${receipt}`)}`, command({ wait: "Zoom" })],
+      [command({ wait: "In sintesi" }), call(hook, "open", `pitock://receipt/${receipt}`), command({ wait: "Zoom" })],
     ],
     "ritorno-da-sfondo": ["", [command({ wait: "In sintesi" }), "- pressKey: Home", "- launchApp:\n    stopApp: false", command({ wait: "In sintesi" })]],
     "data-scuro": ["add", [...manual, command({ scrollTo: "Data e ora" }), command({ open: "Data e ora" })]],
@@ -156,7 +156,7 @@ export function behaviourFlows(receipt, hook) {
   };
   return Object.entries(checks).map(([id, [route, steps]]) => [
     id,
-    [flow([...open(route, false), call(hook, "before", id), ...steps]).trimEnd(), call(hook, "after", id), ""].join("\n"),
+    [flow([...open(route, hook, false), call(hook, "before", id), ...steps]).trimEnd(), call(hook, "after", id), ""].join("\n"),
   ]);
 }
 

@@ -5,7 +5,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { behaviourFlows, HOOK, loginFlow } from "./flows.mjs";
-import { env, HERE, run, startHook, startServer, themeOf } from "./lib.mjs";
+import { env, HERE, openLink, run, startHook, startServer, themeOf } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const dir = path.join(OUT, "comportamento");
@@ -30,6 +30,7 @@ try {
 
   const done = new Set();
   hook = await startHook({
+    open: openLink(udid),
     // Se la prova precedente è fallita, il suo video è ancora in corso.
     async before(id) {
       await stopVideo();
@@ -55,7 +56,7 @@ try {
   });
   fs.writeFileSync(path.join(logs, "hook.js"), HOOK);
   const checks = behaviourFlows(receipts[1], hook.url);
-  const files = [["accesso", loginFlow()], ...checks].map(([name, yaml]) => {
+  const files = [["accesso", loginFlow(hook.url)], ...checks].map(([name, yaml]) => {
     const file = path.join(logs, `${name}.yaml`);
     fs.writeFileSync(file, yaml);
     return file;

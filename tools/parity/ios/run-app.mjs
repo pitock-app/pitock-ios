@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { batchFlow, HOOK, loginFlow, logoutFlow, shotFlow } from "./flows.mjs";
-import { env, HERE, pngSize, run, screens, shots, startHook, startServer } from "./lib.mjs";
+import { env, HERE, openLink, pngSize, run, screens, shots, startHook, startServer } from "./lib.mjs";
 
 const OUT = process.env.OUT ?? path.join(HERE, "out");
 const BUNDLE = "app.pitock";
@@ -115,16 +115,15 @@ try {
     JSON.stringify({ device: device.name, width: 393, height: 852, scale: 3, top: 59, bottom: 34, measured: false }),
   );
 
+  const steps = { open: openLink(udid) };
+  hook = await startHook(steps);
+  fs.writeFileSync(path.join(logs, "flows", "hook.js"), HOOK);
+
   // Prova breve: se fallisce non si esegue il resto.
   const [dashboard] = screens().filter((s) => s.name === "dashboard");
   try {
-    await maestro("prova-login", [["prova-login", loginFlow()]]);
-    const open = (id) => maestro(id, [[id, shotFlow({ steps: dashboard.steps }, "")]]);
-    // A volte `simctl openurl` scade su un runner lento: un solo nuovo tentativo, un crash fa comunque fallire la prova.
-    await open("prova-dashboard").catch((error) => {
-      console.log(`prova-dashboard: ${error.message}, nuovo tentativo`);
-      return open("prova-dashboard-2");
-    });
+    await maestro("prova-login", [["prova-login", loginFlow(hook.url)]]);
+    await maestro("prova-dashboard", [["prova-dashboard", shotFlow({ steps: dashboard.steps }, "", hook.url)]]);
     screenshot("prova__dashboard");
     if (crashed()) throw new Error("crash dell'app");
     const served = fs.readFileSync(path.join(logs, "server.log"), "utf8");
@@ -143,7 +142,7 @@ try {
 
   const list = shots();
   let theme;
-  const steps = {
+  Object.assign(steps, {
     /** Dati e tema della schermata; risponde con il percorso da aprire. */
     async before(id) {
       const shot = list.find((s) => s.id === id);
@@ -159,16 +158,14 @@ try {
       result.ok = true;
       console.log(`${result.crash ? "CRASH" : "ok"} ${id}`);
     },
-  };
-  hook = await startHook(steps);
-  fs.writeFileSync(path.join(logs, "flows", "hook.js"), HOOK);
+  });
 
   // Prima le schermate senza accesso. Due giri: a volte il simulatore non risponde in tempo a un deep link.
   for (const auth of [false, true]) {
     for (const round of [1, 2]) {
       const missing = list.filter((s) => s.auth === auth && !results.find((r) => r.id === s.id).ok);
       if (!missing.length || Date.now() > deadline) continue;
-      const session = [auth ? "accesso" : "uscita", auth ? loginFlow() : logoutFlow()];
+      const session = [auth ? "accesso" : "uscita", auth ? loginFlow(hook.url) : logoutFlow(hook.url)];
       try {
         await server.reset("default");
         // Anche al secondo giro: se il primo cambio di sessione è fallito, si riprova.

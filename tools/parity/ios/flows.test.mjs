@@ -10,11 +10,11 @@ test("ogni schermata di screens.json diventa un flusso", () => {
   for (const shot of list) {
     assert.equal(typeof shot.route.app, "string", shot.id);
     assert.equal(typeof shot.route.web, "string", shot.id);
-    assert.match(shotFlow(shot, shot.route.app), /^appId: app\.pitock\n---\n- stopApp/);
+    assert.match(shotFlow(shot, shot.route.app, "http://h"), /^appId: app\.pitock\n---\n- stopApp[^]*open\?id=pitock:/);
     assert.match(batchFlow(shot, "http://h"), /runScript:[^]*before\?id=[^]*stopApp[^]*output\.route[^]*waitForAnimationToEnd\n- runScript:[^]*after\?id=/);
   }
   // Senza attesa, sullo splash l'accesso verrebbe saltato.
-  for (const flow of [loginFlow(), logoutFlow()]) assert.match(flow, /extendedWaitUntil:[^]*Entra in Pitock[^]*runFlow:/);
+  for (const flow of [loginFlow("http://h"), logoutFlow("http://h")]) assert.match(flow, /extendedWaitUntil:[^]*Entra in Pitock[^]*runFlow:/);
 });
 
 test("catture Safari: ogni voce diventa un flusso", () => {
@@ -34,5 +34,5 @@ test("run: riporta uscita diversa da zero e tempo scaduto, senza bloccare Node",
 });
 
 test("prove di comportamento: ogni flusso apre l'app e scatta", () => {
-  for (const [id, yaml] of behaviourFlows("abc", "http://127.0.0.1:1")) assert.match(yaml, new RegExp(`openLink[\\s\\S]*after\\?id=${id}`));
+  for (const [id, yaml] of behaviourFlows("abc", "http://127.0.0.1:1")) assert.match(yaml, new RegExp(`open\\?id=pitock:[\\s\\S]*after\\?id=${id}`));
 });
